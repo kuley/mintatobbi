@@ -18,7 +18,7 @@ export default function TamogatasPage() {
       <PageHeroClient
         slug="tamogatas"
         fallbackTitle="Támogass minket!"
-        fallbackDesc="Minden forint közelebb visz a célunkhoz — a fogyatékossággal élő fiatalok boldogabb mindennapjaihoz."
+        fallbackDesc="Minden forint közelebb visz a célunkhoz: a fogyatékossággal élő fiatalok boldogabb mindennapjaihoz."
         variant="page-hero-orange"
       />
       <TamogatasForm />

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { getRecaptchaToken } from '../../lib/recaptcha';
 
 function resolveImageUrl(url) {
   if (!url) return '';
@@ -50,10 +51,11 @@ export default function Footer({ settings = {}, nav = [] }) {
     if (!nlEmail) { setNlStatus({ ok: false, msg: 'Kérjük add meg az e-mail címed!' }); return; }
     setNlLoading(true);
     try {
+      const token = await getRecaptchaToken('newsletter');
       const res = await fetch(`${API_BASE}/newsletter`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: nlEmail, name: nlName }),
+        body: JSON.stringify({ email: nlEmail, name: nlName, recaptcha_token: token }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
@@ -87,7 +89,7 @@ export default function Footer({ settings = {}, nav = [] }) {
               </div>
               <span className="logo-text">Mint a többi ember<span className="logo-sub">Alapítvány</span></span>
             </Link>
-            <p className="footer-desc">{settings.footer_text || 'Minden segítség esély — támogass bennünket!'}</p>
+            <p className="footer-desc">{settings.footer_text || 'Minden segítség esély. Támogass bennünket!'}</p>
             <div className="footer-tax">
               <p className="footer-tax-title">Kérjük adja nekünk adója 1%-át!</p>
               <p className="footer-tax-name">Mint a többi ember Alapítvány</p>

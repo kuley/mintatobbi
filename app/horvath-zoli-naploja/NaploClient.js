@@ -55,7 +55,7 @@ export default function NaploClient({ entries: initialEntries = [] }) {
 
   return (
     <div className="naplo-page">
-      <PageHeroClient slug="horvath-zoli-naploja" fallbackTitle="Horváth Zoli naplója" fallbackDesc="Horváth Zoltán személyes naplóbejegyzései — élmények, gondolatok, pillanatok az alapítvány mindennapjaiból." />
+      <PageHeroClient slug="horvath-zoli-naploja" fallbackTitle="Horváth Zoli naplója" fallbackDesc="Horváth Zoltán személyes naplóbejegyzései: élmények, gondolatok, pillanatok az alapítvány mindennapjaiból." />
 
       <div className="naplo-content">
         <div className="container">

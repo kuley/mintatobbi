@@ -141,7 +141,7 @@ export default function HeroSection({ section }) {
           )}
           <a href="https://eta-szov.hu/" target="_blank" rel="noopener noreferrer" className="hero-partner-badge">
             <span className="hero-partner-label">Alapítványunk az ÉTA Szövetség tagja</span>
-            <img src="/eta-logo.webp" alt="ÉTA — Értelmi Fogyatékossággal Élők és Segítőik Országos Érdekvédelmi Szövetsége" className="hero-partner-logo" width="84" height="104" />
+            <img src="/eta-logo.webp" alt="ÉTA: Értelmi Fogyatékossággal Élők és Segítőik Országos Érdekvédelmi Szövetsége" className="hero-partner-logo" width="84" height="104" />
           </a>
         </div>
       </div>

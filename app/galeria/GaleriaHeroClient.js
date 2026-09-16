@@ -11,7 +11,7 @@ export default function GaleriaHeroClient() {
     >
       <div className="container" style={{ position: 'relative', zIndex: 1 }}>
         <h1 className="galeria-hero-title">Galéria</h1>
-        <p className="galeria-hero-desc">Képek az alapítvány életéből — programok, táborok, közösségi események.</p>
+        <p className="galeria-hero-desc">Képek az alapítvány életéből: programok, táborok, közösségi események.</p>
       </div>
     </div>
   );

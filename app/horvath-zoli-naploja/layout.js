@@ -3,7 +3,7 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mintatobbiembe
 
 export const metadata = {
   title: 'Horváth Zoli naplója',
-  description: 'Horváth Zoltán személyes naplóbejegyzései — élmények, gondolatok az alapítvány mindennapjaiból.',
+  description: 'Horváth Zoltán személyes naplóbejegyzései: élmények, gondolatok az alapítvány mindennapjaiból.',
   alternates: { canonical: `${SITE_URL}/horvath-zoli-naploja/` },
   openGraph: {
     title: `Horváth Zoli naplója | ${SITE_NAME}`,

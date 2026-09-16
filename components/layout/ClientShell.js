@@ -10,7 +10,7 @@ import CookieConsent from './CookieConsent';
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 
 const DEFAULT_SETTINGS = {
-  footer_text: 'Minden segítség esély — támogass bennünket!',
+  footer_text: 'Minden segítség esély. Támogass bennünket!',
   copyright_text: `© ${new Date().getFullYear()} Mint a többi ember Alapítvány. Minden jog fenntartva.`,
 };
 

@@ -2185,22 +2185,22 @@ img { max-width:100%; display:block; }
 .program-card-new.visible { opacity:1; transform:none; }
 .program-card-new:hover { box-shadow:0 8px 32px rgba(0,0,0,0.10); }
 
-.pcn-image { aspect-ratio:16/7; overflow:hidden; }
+.pcn-image { aspect-ratio:16/9; overflow:hidden; }
 .pcn-image img { width:100%; height:100%; object-fit:cover; transition:transform 0.35s; }
 .program-card-new:hover .pcn-image img { transform:scale(1.04); }
 
-.pcn-body { padding:24px; flex:1; display:flex; flex-direction:column; gap:12px; }
+.pcn-body { padding:18px 20px; flex:1; display:flex; flex-direction:column; gap:8px; }
 
-.pcn-meta { display:flex; flex-wrap:wrap; gap:8px; font-size:0.8rem; color:#6b7280; }
+.pcn-meta { display:flex; flex-wrap:wrap; gap:8px; font-size:0.78rem; color:#6b7280; }
 .pcn-date, .pcn-location { display:inline-flex; align-items:center; gap:4px; }
 
-.pcn-title { font-size:1.2rem; font-weight:900; line-height:1.3; margin:0; }
+.pcn-title { font-size:1.08rem; font-weight:900; line-height:1.3; margin:0; }
 
-.pcn-desc { font-size:0.88rem; color:#4b5563; line-height:1.6; margin:0; }
+.pcn-desc { font-size:0.85rem; color:#4b5563; line-height:1.5; margin:0; }
 
-.pcn-details { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:6px; }
+.pcn-details { list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:4px; }
 .pcn-details li {
-    font-size:0.83rem; padding-left:16px; position:relative; color:#374151;
+    font-size:0.8rem; padding-left:16px; position:relative; color:#374151;
 }
 .pcn-details li::before {
     content:''; position:absolute; left:0; top:7px;
@@ -2208,7 +2208,10 @@ img { max-width:100%; display:block; }
     background:var(--dot, #2ec47a);
 }
 
-.pcn-footer { display:flex; align-items:center; justify-content:space-between; margin-top:auto; padding-top:12px; border-top:1px solid rgba(0,0,0,0.06); }
+.pcn-more-link { font-size:0.85rem; font-weight:800; text-decoration:none; align-self:flex-start; }
+.pcn-more-link:hover { text-decoration:underline; }
+
+.pcn-footer { display:flex; align-items:center; justify-content:space-between; margin-top:auto; padding-top:8px; border-top:1px solid rgba(0,0,0,0.06); }
 
 .pcn-price { font-weight:800; font-size:0.9rem; }
 
@@ -2273,6 +2276,11 @@ img { max-width:100%; display:block; }
     .programs-grid { grid-template-columns:1fr; }
     .reg-modal { padding:28px 20px; }
 }
+
+/* Program detail page */
+.program-detail { padding-bottom:80px; background:#f5f5f7; }
+.program-detail-hero { padding:120px 0 40px; }
+.program-detail-hero .news-detail-title { margin-top:12px; }
 
 /* =============================================
    KAPCSOLAT PAGE
@@ -2572,8 +2580,21 @@ img { max-width:100%; display:block; }
   margin: 0 0 20px;
 }
 
-.tamogatas-form-card--embed iframe {
-  width: 100%;
+.tamogatas-form-desc {
+  color: var(--text-l);
+  font-size: 0.92rem;
+  margin: 0 0 20px;
+  line-height: 1.5;
+}
+
+.tamogatas-widgets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+}
+
+.tamogatas-widgets iframe {
   max-width: 100%;
 }
 

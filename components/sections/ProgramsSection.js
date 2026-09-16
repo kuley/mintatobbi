@@ -25,6 +25,13 @@ function formatTime(t) {
   return t.slice(0, 5);
 }
 
+const DESC_LIMIT = 80;
+function truncate(text, limit) {
+  if (!text || text.length <= limit) return { text, truncated: false };
+  const cut = text.slice(0, limit).replace(/\s+\S*$/, '');
+  return { text: cut + '…', truncated: true };
+}
+
 function CalendarView({ programs, onOpenModal }) {
   const today = new Date();
   const [calYear, setCalYear] = useState(today.getFullYear());
@@ -218,7 +225,11 @@ export default function ProgramsSection({ section, initialPrograms }) {
         <div className="programs-grid" ref={gridRef}>
           {programs.map((prog, i) => {
             const c = COLOR_MAP[prog.color] || COLOR_MAP.green;
-            const details = prog.details ? prog.details.split('\n').filter(Boolean) : [];
+            const allDetails = prog.details ? prog.details.split('\n').filter(Boolean) : [];
+            const details = allDetails.slice(0, 2);
+            const hasMoreDetails = allDetails.length > details.length;
+            const { text: descText, truncated: descTruncated } = truncate(prog.description, DESC_LIMIT);
+            const showMore = descTruncated || hasMoreDetails;
             const dateStr = formatDate(prog.date_start);
             const dateEnd = prog.date_end && prog.date_end !== prog.date_start ? formatDate(prog.date_end) : null;
             const timeStr = formatTime(prog.time_start);
@@ -240,13 +251,24 @@ export default function ProgramsSection({ section, initialPrograms }) {
                     {prog.location && <span className="pcn-location">📍 {prog.location}</span>}
                   </div>
                   <h3 className="pcn-title">{prog.title}</h3>
-                  {prog.description && <p className="pcn-desc">{prog.description}</p>}
+                  {descText && <p className="pcn-desc">{descText}</p>}
                   {details.length > 0 && (
                     <ul className="pcn-details">
                       {details.map((d, j) => (
                         <li key={j} style={{ '--dot': c.border }}>{d}</li>
                       ))}
                     </ul>
+                  )}
+                  {showMore && prog.slug && (
+                    <a
+                      href={`/programok/${prog.slug}/`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="pcn-more-link"
+                      style={{ color: c.tag }}
+                    >
+                      Bővebben →
+                    </a>
                   )}
                   <div className="pcn-footer">
                     {prog.price && <span className="pcn-price" style={{ color: c.tag }}>{prog.price}</span>}

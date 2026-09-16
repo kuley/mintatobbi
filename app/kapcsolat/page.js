@@ -3,11 +3,11 @@ import PageHeroClient from '../../components/sections/PageHeroClient';
 
 export const metadata = {
   title: 'Kapcsolat',
-  description: 'Vegye fel velünk a kapcsolatot — szívesen válaszolunk minden megkeresésre. Alapítványunk elérhetőségei, székhely és pénzügyi adatok.',
+  description: 'Vegye fel velünk a kapcsolatot. Szívesen válaszolunk minden megkeresésre. Alapítványunk elérhetőségei, székhely és pénzügyi adatok.',
   alternates: { canonical: 'https://www.mintatobbiember.hu/kapcsolat/' },
   openGraph: {
     title: 'Kapcsolat | Mint a többi ember Alapítvány',
-    description: 'Vegye fel velünk a kapcsolatot — szívesen válaszolunk minden megkeresésre.',
+    description: 'Vegye fel velünk a kapcsolatot. Szívesen válaszolunk minden megkeresésre.',
     url: 'https://www.mintatobbiember.hu/kapcsolat/',
   },
 };
@@ -15,7 +15,7 @@ export const metadata = {
 export default function KapcsolatPage() {
   return (
     <div className="kapcsolat-page">
-      <PageHeroClient slug="kapcsolat" fallbackTitle="Kapcsolat" fallbackDesc="Vegye fel velünk a kapcsolatot — szívesen válaszolunk minden megkeresésre." />
+      <PageHeroClient slug="kapcsolat" fallbackTitle="Kapcsolat" fallbackDesc="Vegye fel velünk a kapcsolatot. Szívesen válaszolunk minden megkeresésre." />
 
       <div className="kapcsolat-content">
         <div className="container">
@@ -129,7 +129,7 @@ export default function KapcsolatPage() {
                     style={{ border: 0 }}
                     allowFullScreen
                     loading="lazy"
-                    title="Alapítvány székhelye — Tura, Bartók Béla tér 3."
+                    title="Alapítvány székhelye: Tura, Bartók Béla tér 3."
                   />
                 </div>
               </div>

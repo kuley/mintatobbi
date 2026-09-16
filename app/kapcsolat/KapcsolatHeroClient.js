@@ -12,7 +12,7 @@ export default function KapcsolatHeroClient() {
       <div className="container" style={{ position: 'relative', zIndex: 1 }}>
         <h1 className="kapcsolat-hero-title">Kapcsolat</h1>
         <p className="kapcsolat-hero-desc">
-          Vegye fel velünk a kapcsolatot — szívesen válaszolunk minden megkeresésre.
+          Vegye fel velünk a kapcsolatot. Szívesen válaszolunk minden megkeresésre.
         </p>
       </div>
     </div>
