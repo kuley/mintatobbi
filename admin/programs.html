@@ -1,0 +1,465 @@
+﻿<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Programok</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        .tab-bar { display:flex; gap:4px; margin-bottom:24px; border-bottom:2px solid var(--c-border); }
+        .tab-btn { padding:10px 20px; font-weight:800; font-size:0.88rem; border:none; background:none; cursor:pointer; color:var(--c-text-l); border-bottom:3px solid transparent; margin-bottom:-2px; transition:all 0.2s; font-family:inherit; }
+        .tab-btn.active { color:var(--c-primary); border-bottom-color:var(--c-primary); }
+        .tab-panel { display:none; }
+        .tab-panel.active { display:block; }
+
+        .reg-badge { display:inline-block; padding:2px 10px; border-radius:50px; font-size:0.75rem; font-weight:800; }
+        .reg-badge-new { background:#fef3c7; color:#92400e; }
+        .reg-badge-read { background:#f3f4f6; color:#6b7280; }
+
+        .program-color-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+        .dot-green { background:#2ec47a; }
+        .dot-orange { background:#f59e0b; }
+        .dot-blue { background:#3061c7; }
+        .dot-purple { background:#9b6dff; }
+        .dot-pink { background:#ec4899; }
+
+        .reg-row-new { background:#fffbeb; }
+
+        /* Táblázat műveletek oszlop */
+        .admin-table td:last-child { white-space:nowrap; }
+        .admin-table td:last-child .btn { margin:2px; }
+
+        /* Checkbox sorok a szerkesztőben */
+        .check-group { display:flex; flex-direction:column; gap:14px; justify-content:center; padding-top:24px; }
+        .check-label { display:flex; align-items:center; gap:10px; font-weight:700; font-size:0.88rem; cursor:pointer; user-select:none; }
+        .check-label input[type=checkbox] { width:18px; height:18px; cursor:pointer; accent-color:var(--c-primary); }
+
+        /* Toast */
+        #adminToast {
+            position:fixed; bottom:32px; right:32px; z-index:9999;
+            padding:14px 22px; border-radius:10px; font-size:0.92rem; font-weight:700;
+            box-shadow:0 6px 24px rgba(0,0,0,0.18); transform:translateY(20px); opacity:0;
+            transition:opacity .25s, transform .25s; pointer-events:none;
+        }
+        #adminToast.show { opacity:1; transform:translateY(0); }
+        #adminToast.toast-success { background:#16a34a; color:#fff; }
+        #adminToast.toast-error   { background:#dc2626; color:#fff; }
+
+        @media(max-width:768px) {
+            .tab-bar { overflow-x:auto; -webkit-overflow-scrolling:touch; gap:0; }
+            .tab-btn { padding:10px 14px; font-size:0.82rem; white-space:nowrap; flex-shrink:0; }
+            /* Jelentkezések szűrő sor */
+            .reg-filter-row { flex-direction:column !important; align-items:stretch !important; gap:8px !important; }
+            .reg-filter-row select { width:100%; }
+            .reg-filter-row .btn { margin-left:0 !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1>Programok</h1>
+            </div>
+
+            <div class="tab-bar">
+                <button class="tab-btn active" onclick="switchTab('programs')">Programok</button>
+                <button class="tab-btn" onclick="switchTab('registrations')" id="regTabBtn">Jelentkezések</button>
+            </div>
+
+            <!-- PROGRAMOK TAB -->
+            <div class="tab-panel active" id="tab-programs">
+                <div style="text-align:right;margin-bottom:16px;">
+                    <button class="btn btn-primary" onclick="showEditor()">+ Új program</button>
+                </div>
+
+                <!-- Szerkesztő -->
+                <div class="admin-card" id="programEditor" style="display:none;">
+                    <h3 style="margin-bottom:16px;" id="editorTitle">Új program</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Cím *</label>
+                            <input type="text" id="pTitle" oninput="autoSlug()">
+                        </div>
+                        <div class="form-group">
+                            <label>Slug (URL)</label>
+                            <input type="text" id="pSlug">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Leírás</label>
+                        <textarea id="pDescription" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Részletek (soronként egy pont)</label>
+                        <textarea id="pDetails" rows="4" placeholder="Minden sor egy listaelem lesz"></textarea>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Kezdő dátum</label>
+                            <input type="date" id="pDateStart">
+                        </div>
+                        <div class="form-group">
+                            <label>Kezdés időpontja</label>
+                            <input type="time" id="pTimeStart">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Befejező dátum</label>
+                            <input type="date" id="pDateEnd">
+                        </div>
+                        <div class="form-group">
+                            <label>Befejezés időpontja</label>
+                            <input type="time" id="pTimeEnd">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Helyszín</label>
+                            <input type="text" id="pLocation" placeholder="pl. Budapest, Városliget">
+                        </div>
+                        <div class="form-group">
+                            <label>Részvételi díj</label>
+                            <input type="text" id="pPrice" placeholder="pl. Ingyenes / 5000 Ft">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Max. résztvevő (hagyd üresen = korlátlan)</label>
+                            <input type="number" id="pMax" min="1">
+                        </div>
+                        <div class="form-group">
+                            <label>Szín</label>
+                            <select id="pColor">
+                                <option value="green">Zöld</option>
+                                <option value="orange">Narancs</option>
+                                <option value="blue">Kék</option>
+                                <option value="purple">Lila</option>
+                                <option value="pink">Rózsaszín</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Kép feltöltése</label>
+                            <input type="file" id="pImageFile" accept="image/jpeg,image/png,image/gif,image/webp" onchange="uploadProgramImage()">
+                            <input type="hidden" id="pImageUrl">
+                            <div id="pImagePreview" style="margin-top:8px;"></div>
+                            <div id="pImageStatus" style="font-size:0.78rem;color:var(--c-text-l);margin-top:4px;"></div>
+                        </div>
+                        <div class="form-group">
+                            <label style="display:block;font-size:0.82rem;font-weight:800;margin-bottom:6px;">Állapot</label>
+                            <div class="check-group">
+                                <label class="check-label">
+                                    <input type="checkbox" id="pPublished"> Publikált (látható a weboldalon)
+                                </label>
+                                <label class="check-label">
+                                    <input type="checkbox" id="pRegOpen"> Jelentkezés nyitott
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:12px;margin-top:8px;">
+                        <button class="btn btn-primary" onclick="saveProgram()">Mentés</button>
+                        <button class="btn btn-outline" onclick="closeEditor()">Mégse</button>
+                    </div>
+                </div>
+
+                <!-- Lista -->
+                <div class="admin-card">
+                    <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Program</th>
+                                <th>Dátum</th>
+                                <th>Helyszín</th>
+                                <th>Jelentkezők</th>
+                                <th>Állapot</th>
+                                <th>Műveletek</th>
+                            </tr>
+                        </thead>
+                        <tbody id="programsTable"></tbody>
+                    </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- JELENTKEZÉSEK TAB -->
+            <div class="tab-panel" id="tab-registrations">
+                <div class="admin-card" style="margin-bottom:16px;">
+                    <div class="reg-filter-row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                        <label style="font-weight:700;font-size:0.88rem;">Program szűrő:</label>
+                        <select id="regFilter" onchange="loadRegistrations()" style="padding:6px 12px;border:1px solid var(--c-border);border-radius:8px;font-family:inherit;">
+                            <option value="">Összes program</option>
+                        </select>
+                        <button class="btn btn-outline btn-sm" id="regExportBtn" onclick="exportCsv()" style="margin-left:auto;display:none;" title="CSV letöltése Excelhez">
+                            ⬇ CSV export
+                        </button>
+                    </div>
+                </div>
+                <div class="admin-card">
+                    <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Név</th>
+                                <th>E-mail</th>
+                                <th>Telefon</th>
+                                <th>Program</th>
+                                <th>Dátum</th>
+                                <th>Üzenet</th>
+                                <th>Műveletek</th>
+                            </tr>
+                        </thead>
+                        <tbody id="regsTable"></tbody>
+                    </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/hash-router.js"></script>
+    <script>
+        let editingId = null;
+        let allPrograms = [];
+
+        requireLoginPage().then(async () => {
+            if (isAdmin()) document.getElementById('regExportBtn').style.display = '';
+            await loadPrograms();
+            loadRegistrations();
+            HashRouter.on('new', () => showEditor());
+            HashRouter.on('edit/:id', async ({ id }) => {
+                const data = await api.get('/admin/programs/' + id);
+                showEditor(data);
+            });
+            HashRouter.onClose(() => closeEditor());
+            HashRouter.dispatch();
+        });
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelector(`[onclick="switchTab('${tab}')"]`).classList.add('active');
+            document.getElementById('tab-' + tab).classList.add('active');
+            if (tab === 'registrations') loadRegistrations();
+        }
+
+        function autoSlug() {
+            document.getElementById('pSlug').value = document.getElementById('pTitle').value.toLowerCase()
+                .replace(/[áàä]/g,'a').replace(/[éè]/g,'e').replace(/[íì]/g,'i')
+                .replace(/[óòöő]/g,'o').replace(/[úùüű]/g,'u')
+                .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+        }
+
+        async function uploadProgramImage() {
+            const file = document.getElementById('pImageFile').files[0];
+            if (!file) return;
+            const status = document.getElementById('pImageStatus');
+            status.textContent = 'Feltöltés...';
+            try {
+                const fd = new FormData();
+                fd.append('image', file);
+                const slug = document.getElementById('pSlug')?.value.trim();
+                if (slug) fd.append('slug', slug);
+                const res = await api.upload('/admin/upload', fd);
+                document.getElementById('pImageUrl').value = res.url;
+                document.getElementById('pImagePreview').innerHTML = `<img src="${res.url}" style="max-height:80px;border-radius:6px;">`;
+                status.textContent = 'Kép feltöltve.';
+                status.style.color = '#16a34a';
+            } catch (ex) {
+                status.textContent = 'Hiba: ' + ex.message;
+                status.style.color = '#dc2626';
+            }
+        }
+
+        async function loadPrograms() {
+            try {
+                allPrograms = await api.get('/admin/programs');
+                const tbody = document.getElementById('programsTable');
+                tbody.innerHTML = allPrograms.length ? allPrograms.map(p => `
+                    <tr>
+                        <td>
+                            <span class="program-color-dot dot-${p.color}"></span>
+                            <strong>${esc(p.title)}</strong>
+                        </td>
+                        <td style="font-size:0.85rem;">${formatDate(p.date_start)}${formatTime(p.time_start) ? ' ' + formatTime(p.time_start) : ''}${p.date_end && p.date_end !== p.date_start ? ' – ' + formatDate(p.date_end) : ''}${p.date_end && p.date_end !== p.date_start && formatTime(p.time_end) ? ' ' + formatTime(p.time_end) : ''}</td>
+                        <td style="font-size:0.85rem;">${esc(p.location || '–')}</td>
+                        <td>
+                            <span class="badge badge-blue" style="cursor:pointer;" onclick="switchTab('registrations');document.getElementById('regFilter').value='${p.id}';loadRegistrations();">
+                                ${p.registration_count} fő
+                            </span>
+                        </td>
+                        <td>
+                            ${p.is_published ? '<span class="badge badge-green">Aktív</span>' : '<span class="badge badge-orange">Vázlat</span>'}
+                            ${p.registration_open ? '<span class="badge badge-blue" style="margin-left:4px;">Nyitott</span>' : '<span class="badge" style="margin-left:4px;background:#f3f4f6;color:#6b7280;">Zárt</span>'}
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editProgram(${p.id})">Szerkesztés</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteProgram(${p.id})">Törlés</button>
+                        </td>
+                    </tr>
+                `).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--c-text-l);padding:32px;">Még nincsenek programok.</td></tr>';
+
+                // Szűrő feltöltése
+                const sel = document.getElementById('regFilter');
+                const cur = sel.value;
+                sel.innerHTML = '<option value="">Összes program</option>' + allPrograms.map(p => `<option value="${p.id}">${esc(p.title)}</option>`).join('');
+                sel.value = cur;
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        function showEditor(data = null) {
+            if (!data && HashRouter.current() !== 'new') HashRouter.navigate('#new');
+            editingId = data ? data.id : null;
+            document.getElementById('editorTitle').textContent = data ? 'Program szerkesztése' : 'Új program';
+            document.getElementById('pTitle').value = data?.title || '';
+            document.getElementById('pSlug').value = data?.slug || '';
+            document.getElementById('pDescription').value = data?.description || '';
+            document.getElementById('pDetails').value = data?.details || '';
+            document.getElementById('pDateStart').value = data?.date_start || '';
+            document.getElementById('pTimeStart').value = data?.time_start ? data.time_start.slice(0,5) : '';
+            document.getElementById('pDateEnd').value = data?.date_end || '';
+            document.getElementById('pTimeEnd').value = data?.time_end ? data.time_end.slice(0,5) : '';
+            document.getElementById('pLocation').value = data?.location || '';
+            document.getElementById('pPrice').value = data?.price || 'Ingyenes';
+            document.getElementById('pMax').value = data?.max_participants || '';
+            document.getElementById('pColor').value = data?.color || 'green';
+            document.getElementById('pImageUrl').value = data?.image_url || '';
+            document.getElementById('pImagePreview').innerHTML = data?.image_url ? `<img src="${data.image_url}" style="max-height:80px;border-radius:6px;">` : '';
+            document.getElementById('pPublished').checked = data ? !!Number(data.is_published) : true;
+            document.getElementById('pRegOpen').checked = data ? !!Number(data.registration_open) : false;
+            document.getElementById('pImageStatus').textContent = '';
+            document.getElementById('programEditor').style.display = 'block';
+            document.getElementById('programEditor').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function editProgram(id) {
+            HashRouter.navigate(`#edit/${id}`);
+        }
+
+        function closeEditor() {
+            document.getElementById('programEditor').style.display = 'none';
+            editingId = null;
+            HashRouter.clear();
+        }
+
+        async function saveProgram() {
+            const data = {
+                title: document.getElementById('pTitle').value.trim(),
+                slug: document.getElementById('pSlug').value.trim(),
+                description: document.getElementById('pDescription').value.trim(),
+                details: document.getElementById('pDetails').value.trim(),
+                date_start: document.getElementById('pDateStart').value || null,
+                time_start: document.getElementById('pTimeStart').value || null,
+                date_end: document.getElementById('pDateEnd').value || null,
+                time_end: document.getElementById('pTimeEnd').value || null,
+                location: document.getElementById('pLocation').value.trim(),
+                price: document.getElementById('pPrice').value.trim(),
+                max_participants: document.getElementById('pMax').value ? parseInt(document.getElementById('pMax').value) : null,
+                color: document.getElementById('pColor').value,
+                image_url: document.getElementById('pImageUrl').value || null,
+                is_published: document.getElementById('pPublished').checked ? 1 : 0,
+                registration_open: document.getElementById('pRegOpen').checked ? 1 : 0,
+            };
+            if (!data.title) return showToast('Cím kötelező!', 'error');
+            try {
+                if (editingId) {
+                    await api.put('/admin/programs/' + editingId, data);
+                } else {
+                    await api.post('/admin/programs', data);
+                }
+                showToast('Program mentve!');
+                closeEditor();
+                loadPrograms();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function deleteProgram(id) {
+            if (!confirm('Biztosan törli a programot és az összes jelentkezést?')) return;
+            try { await api.delete('/admin/programs/' + id); showToast('Törölve.'); loadPrograms(); }
+            catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function loadRegistrations() {
+            const programId = document.getElementById('regFilter').value;
+            try {
+                const url = programId ? '/admin/programs/' + programId + '/registrations' : '/admin/registrations';
+                const regs = await api.get(url);
+                const newCount = regs.filter(r => !r.is_read).length;
+                document.getElementById('regTabBtn').textContent = 'Jelentkezések' + (newCount ? ` (${newCount} új)` : '');
+                document.getElementById('regsTable').innerHTML = regs.length ? regs.map(r => `
+                    <tr class="${r.is_read ? '' : 'reg-row-new'}">
+                        <td><strong>${esc(r.name)}</strong> ${!r.is_read ? '<span class="reg-badge reg-badge-new">Új</span>' : ''}</td>
+                        <td><a href="mailto:${esc(r.email)}">${esc(r.email)}</a></td>
+                        <td>${esc(r.phone || '–')}</td>
+                        <td style="font-size:0.85rem;">${esc(r.program_title)}</td>
+                        <td style="font-size:0.82rem;color:var(--c-text-l);">${r.created_at?.split(' ')[0] || ''}</td>
+                        <td style="max-width:200px;font-size:0.82rem;">${esc(r.message || '–')}</td>
+                        <td>
+                            ${!r.is_read ? `<button class="btn btn-sm btn-outline" onclick="markRead(${r.id},this)">Olvasott</button>` : ''}
+                            <button class="btn btn-sm btn-danger" onclick="deleteReg(${r.id})">Törlés</button>
+                        </td>
+                    </tr>
+                `).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--c-text-l);padding:32px;">Nincs jelentkezés.</td></tr>';
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        async function markRead(id, btn) {
+            try {
+                await api.put('/admin/registrations/' + id + '/read', {});
+                btn.closest('tr').classList.remove('reg-row-new');
+                btn.remove();
+                loadRegistrations();
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        async function deleteReg(id) {
+            if (!confirm('Biztosan törli a jelentkezést?')) return;
+            try { await api.delete('/admin/registrations/' + id); loadRegistrations(); }
+            catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        function exportCsv() {
+            const programId = document.getElementById('regFilter').value;
+            const base = '../api/admin/registrations/export';
+            const url = programId ? base + '?program_id=' + encodeURIComponent(programId) : base;
+            window.location.href = url;
+        }
+
+        function formatDate(d) {
+            if (!d) return '–';
+            return d.split('-').reverse().join('. ').replace(/-/g,'.');
+        }
+
+        function formatTime(t) {
+            if (!t) return '';
+            return t.slice(0, 5);
+        }
+
+        function esc(s) { const d = document.createElement('div'); d.textContent = String(s||''); return d.innerHTML; }
+
+        let _toastTimer = null;
+        function showToast(msg, type = 'success') {
+            const el = document.getElementById('adminToast');
+            el.textContent = msg;
+            el.className = 'show toast-' + type;
+            clearTimeout(_toastTimer);
+            _toastTimer = setTimeout(() => { el.className = ''; }, 3000);
+        }
+    </script>
+    <div id="adminToast"></div>
+</body>
+</html>
+
+

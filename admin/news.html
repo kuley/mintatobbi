@@ -1,0 +1,780 @@
+﻿<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Hírek</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <link href="https://cdn.jsdelivr.net/npm/quill@2/dist/quill.snow.css" rel="stylesheet">
+    <style>
+        .image-upload-btn {
+            display:inline-flex; align-items:center; gap:8px;
+            padding:8px 16px; border:2px dashed var(--c-border);
+            border-radius:8px; cursor:pointer; font-size:0.85rem;
+            font-weight:700; color:var(--c-text-l); background:#fafafa;
+            transition:border-color 0.2s, background 0.2s;
+        }
+        .image-upload-btn:hover { border-color:var(--c-primary); background:#f0f4ff; color:var(--c-primary); }
+        .image-upload-btn input { display:none; }
+
+        .header-img-preview {
+            position:relative; display:inline-block; margin-top:8px;
+        }
+        .header-img-preview img {
+            max-height:120px; border-radius:8px; display:block;
+            border:1px solid var(--c-border);
+        }
+        .header-img-preview .remove-btn {
+            position:absolute; top:-8px; right:-8px;
+            width:22px; height:22px; border-radius:50%;
+            background:var(--c-danger); color:#fff; border:none;
+            font-size:0.9rem; line-height:1; cursor:pointer;
+            display:flex; align-items:center; justify-content:center;
+        }
+
+        .gallery-upload-zone {
+            border:2px dashed var(--c-border); border-radius:10px;
+            padding:24px; text-align:center; cursor:pointer;
+            background:#fafafa; transition:border-color 0.2s, background 0.2s;
+            margin-top:12px;
+        }
+        .gallery-upload-zone.drag-over { border-color:var(--c-primary); background:#f0f4ff; }
+        .gallery-upload-zone input { display:none; }
+        .gallery-upload-zone p { font-size:0.82rem; color:var(--c-text-l); margin:0; }
+
+        .news-gallery-grid {
+            display:grid; grid-template-columns:repeat(auto-fill, minmax(140px,1fr));
+            gap:10px; margin-top:12px;
+        }
+        .news-gallery-item {
+            position:relative; border-radius:8px; overflow:hidden;
+            border:1px solid var(--c-border); background:#f3f4f6;
+            cursor:grab;
+        }
+        .news-gallery-item.dragging { opacity:0.4; }
+        .news-gallery-item.drag-target { border:2px solid var(--c-primary); }
+        .news-gallery-item-img { aspect-ratio:4/3; overflow:hidden; }
+        .news-gallery-item-img img { width:100%; height:100%; object-fit:cover; display:block; }
+        .news-gallery-item-footer { padding:5px 7px; }
+        .news-gallery-item-footer input {
+            width:100%; border:1px solid var(--c-border); border-radius:5px;
+            padding:3px 6px; font-size:0.72rem; font-family:inherit;
+        }
+        .news-gallery-item .del-img-btn {
+            position:absolute; top:4px; right:4px;
+            width:22px; height:22px; border-radius:50%;
+            background:rgba(239,68,68,0.85); color:#fff;
+            border:none; font-size:0.8rem; line-height:1;
+            cursor:pointer; display:flex; align-items:center; justify-content:center;
+        }
+        .upload-status { font-size:0.78rem; margin-top:6px; }
+
+        /* Toast */
+        #adminToast {
+            position:fixed; bottom:32px; right:32px; z-index:9999;
+            padding:14px 22px; border-radius:10px;
+            font-size:0.92rem; font-weight:700;
+            box-shadow:0 6px 24px rgba(0,0,0,0.18);
+            transform:translateY(20px); opacity:0;
+            transition:opacity .25s, transform .25s;
+            pointer-events:none;
+        }
+        #adminToast.show { opacity:1; transform:translateY(0); }
+        #adminToast.toast-success { background:#16a34a; color:#fff; }
+        #adminToast.toast-error   { background:#dc2626; color:#fff; }
+
+        /* Quill editor */
+        #quillEditor {
+            background:#fff; border-radius:0 0 8px 8px;
+            min-height:260px; font-size:1rem; font-family:inherit;
+        }
+        .ql-toolbar.ql-snow { border-radius:8px 8px 0 0; border-color:var(--c-border); background:#f9fafb; }
+        .ql-container.ql-snow { border-color:var(--c-border); border-radius:0 0 8px 8px; }
+        .ql-editor { min-height:240px; }
+        .ql-editor h1 { font-size:1.8em; font-weight:800; margin:0.5em 0; }
+        .ql-editor h2 { font-size:1.4em; font-weight:700; margin:0.5em 0; }
+        .ql-editor h3 { font-size:1.15em; font-weight:700; margin:0.5em 0; }
+        .ql-editor a { color:var(--c-primary); text-decoration:underline; }
+        .ql-editor table { border-collapse:collapse; width:100%; margin:12px 0; table-layout:fixed; display:table; }
+        .ql-editor table tbody { display:table-row-group; }
+        .ql-editor table tr { display:table-row; }
+        .ql-editor table td, .ql-editor table th { display:table-cell; border:1px solid #d1d5db; padding:6px 10px; word-break:break-word; overflow-wrap:break-word; vertical-align:top; }
+        .ql-editor { overflow-x:auto; }
+        .ql-editor blockquote { border-left:4px solid var(--c-primary); margin:16px 0; padding:8px 16px; color:#555; background:#f0f4f8; border-radius:0 6px 6px 0; }
+        .ql-editor img { max-width:100%; border-radius:6px; margin:8px 0; }
+        .ql-editor pre { background:#1e293b; color:#e2e8f0; padding:16px; border-radius:8px; overflow-x:auto; }
+
+        /* SEO preview */
+        .seo-preview-box {
+            border:1px solid var(--c-border); border-radius:10px;
+            padding:16px 20px; background:#fff; margin-top:8px;
+        }
+        .seo-preview-label {
+            font-size:0.72rem; font-weight:700; color:var(--c-text-l);
+            text-transform:uppercase; letter-spacing:0.05em; margin-bottom:10px;
+        }
+        .seo-preview-url {
+            font-size:0.8rem; color:#1a0dab; margin-bottom:2px;
+            white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+        }
+        .seo-preview-url span { color:#006621; font-size:0.78rem; }
+        .seo-preview-title {
+            font-size:1.1rem; font-weight:400; color:#1a0dab;
+            line-height:1.3; margin-bottom:4px;
+            display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden;
+        }
+        .seo-preview-title.too-long { color:#c0392b; }
+        .seo-preview-desc {
+            font-size:0.82rem; color:#4d5156; line-height:1.5;
+            display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+        }
+        .seo-preview-desc.too-long { color:#c0392b; }
+        .seo-char-count {
+            font-size:0.72rem; color:var(--c-text-l); margin-top:6px;
+            display:flex; gap:16px;
+        }
+        .seo-char-count span.warn { color:#e67e22; }
+        .seo-char-count span.over { color:#c0392b; font-weight:700; }
+
+        @media(max-width:768px) {
+            /* Quill toolbar görgethetővé tétele */
+            .ql-toolbar.ql-snow { overflow-x:auto; -webkit-overflow-scrolling:touch; white-space:nowrap; flex-wrap:nowrap; }
+            .ql-toolbar.ql-snow .ql-formats { display:inline-flex; }
+            /* Gallery grid kisebb mobil méret */
+            .news-gallery-grid { grid-template-columns:repeat(auto-fill, minmax(100px,1fr)); gap:8px; }
+            /* Upload zone tömörebb */
+            .gallery-upload-zone { padding:16px; }
+            /* Header kép teljes szélesség */
+            .header-img-preview { display:block; }
+            .header-img-preview img { max-width:100%; max-height:160px; }
+            /* SEO preview */
+            .seo-preview-box { padding:12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1>Hírek</h1>
+                <button class="btn btn-primary" onclick="showAddNews()">+ Új hír</button>
+            </div>
+
+            <!-- Szerkesztő -->
+            <div class="admin-card" id="newsEditor" style="display:none;">
+                <h3 style="margin-bottom:16px;" id="editorTitle">Új hír</h3>
+
+                <!-- Alapadatok -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Cím *</label>
+                        <input type="text" id="newsTitle" oninput="autoSlug(); updateSeoPreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>Slug</label>
+                        <input type="text" id="newsSlug" oninput="updateSeoPreview()">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Dátum</label>
+                        <input type="date" id="newsDate">
+                    </div>
+                    <div class="form-group">
+                        <label>Kategória</label>
+                        <input type="text" id="newsCategory" value="Alapítvány">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Szín variáns</label>
+                        <select id="newsColor">
+                            <option value="green">Zöld</option>
+                            <option value="orange">Narancs</option>
+                            <option value="purple">Lila</option>
+                            <option value="blue">Kék</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Publikált</label>
+                        <label style="display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-weight:700;cursor:pointer;">
+                            <input type="checkbox" id="newsPublished" checked style="width:16px;height:16px;accent-color:var(--c-primary);cursor:pointer;flex-shrink:0;"> Igen
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group" id="publishAtGroup" style="display:none;">
+                    <label>Ütemezett publikálás dátuma</label>
+                    <input type="datetime-local" id="newsPublishAt" style="max-width:280px;">
+                    <small style="color:var(--c-text-l);font-size:0.75rem;">Ha van dátum megadva, automatikusan ekkor publikálódik (vázlat marad addig).</small>
+                </div>
+
+                <!-- Header kép -->
+                <div class="form-group">
+                    <label>Header kép</label>
+                    <label class="image-upload-btn">
+                        <input type="file" id="headerImageFile" accept="image/jpeg,image/png,image/gif,image/webp" onchange="uploadHeaderImage()">
+                        📷 Kép kiválasztása
+                    </label>
+                    <div id="headerImgStatus" class="upload-status"></div>
+                    <div id="headerImgPreview"></div>
+                    <input type="hidden" id="newsImageUrl">
+                </div>
+
+                <!-- Szöveg -->
+                <div class="form-group">
+                    <label>Bevezető (rövid leírás, meta description)</label>
+                    <textarea id="newsExcerpt" rows="2" oninput="updateSeoPreview()"></textarea>
+                    <div class="seo-preview-box">
+                        <div class="seo-preview-label">Google keresési előnézet</div>
+                        <div class="seo-preview-url">mintatobbiember.hu › hírek › <span id="seoSlug">slug</span></div>
+                        <div class="seo-preview-title" id="seoTitle">Hír cím</div>
+                        <div class="seo-preview-desc" id="seoDesc">A hír rövid leírása megjelenik itt...</div>
+                        <div class="seo-char-count">
+                            <span id="seoTitleCount">Cím: 0 / 60</span>
+                            <span id="seoDescCount">Leírás: 0 / 160</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Teljes tartalom</label>
+                    <div id="quillEditor"></div>
+                    <input type="hidden" id="newsBody">
+                </div>
+
+                <div style="display:flex;gap:12px;margin-bottom:32px;flex-wrap:wrap;">
+                    <button class="btn btn-primary" onclick="saveNews()">Mentés</button>
+                    <button class="btn btn-outline" onclick="closeEditor()">Mégse</button>
+                    <button class="btn" id="fbShareBtn" style="display:none;background:#1877f2;color:#fff;" onclick="shareOnFacebookEditor()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="vertical-align:middle;margin-right:6px;"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+                        Megosztás Facebookon
+                    </button>
+                </div>
+
+                <!-- Galéria (csak szerkesztéskor) -->
+                <div id="gallerySection" style="display:none;border-top:1px solid var(--c-border);padding-top:24px;">
+                    <h4 style="margin-bottom:4px;">Képgaléria</h4>
+                    <p style="font-size:0.8rem;color:var(--c-text-l);margin-bottom:0;">A hír oldalán megjelenő képek. Húzd át a sorrendhez.</p>
+
+                    <div class="gallery-upload-zone" id="newsGalleryZone" onclick="document.getElementById('newsGalleryFile').click()">
+                        <input type="file" id="newsGalleryFile" multiple accept="image/jpeg,image/png,image/gif,image/webp" onchange="uploadGalleryImages(event)">
+                        <p>📁 <strong>Kattints</strong> vagy húzd ide a képeket (több egyszerre is)</p>
+                    </div>
+                    <div id="galleryUploadStatus" class="upload-status"></div>
+                    <div class="news-gallery-grid" id="newsGalleryGrid"></div>
+                </div>
+            </div>
+
+            <!-- Lista -->
+            <div class="admin-card">
+                <div id="bulkBar" style="display:none;align-items:center;gap:12px;padding:10px 0 14px;flex-wrap:wrap;">
+                    <span id="bulkCount" style="font-size:0.85rem;font-weight:700;color:var(--c-text-l);"></span>
+                    <button class="btn btn-sm btn-primary" onclick="bulkPublish(1)">Publikálás</button>
+                    <button class="btn btn-sm btn-outline" onclick="bulkPublish(0)">Vázlat</button>
+                    <button class="btn btn-sm btn-danger" onclick="bulkDelete()">Törlés</button>
+                    <button class="btn btn-sm btn-outline" onclick="clearSelection()">Mégse</button>
+                </div>
+                <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th style="width:36px;"><input type="checkbox" id="selectAll" onchange="toggleSelectAll(this)" style="width:15px;height:15px;cursor:pointer;accent-color:var(--c-primary);"></th>
+                            <th>Cím</th>
+                            <th>Dátum</th>
+                            <th>Kategória</th>
+                            <th>Állapot</th>
+                            <th>Műveletek</th>
+                        </tr>
+                    </thead>
+                    <tbody id="newsTable"></tbody>
+                </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="adminToast"></div>
+
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/hash-router.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/quill@2/dist/quill.js"></script>
+    <script>
+        let editingNewsId = null;
+        let galleryDragSrc = null;
+        let galleryImages = [];
+
+        // === Toast ===
+        let toastTimer;
+        function showToast(msg, type = 'success') {
+            const t = document.getElementById('adminToast');
+            t.textContent = (type === 'success' ? '✓ ' : '✕ ') + msg;
+            t.className = 'show toast-' + type;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.className = ''; }, 3000);
+        }
+
+        // === Quill editor ===
+        const quill = new Quill('#quillEditor', {
+            theme: 'snow',
+            modules: {
+                toolbar: {
+                    container: [
+                        [{ header: [2, 3, 4, false] }],
+                        ['bold', 'italic', 'underline', 'strike'],
+                        [{ color: [] }, { background: [] }],
+                        [{ list: 'ordered' }, { list: 'bullet' }],
+                        [{ indent: '-1' }, { indent: '+1' }],
+                        [{ align: [] }],
+                        ['link', 'image', 'video'],
+                        ['blockquote', 'code-block'],
+                        ['clean'],
+                    ],
+                    handlers: {
+                        image: quillImageHandler,
+                    }
+                },
+            },
+            placeholder: 'Hír szövege...',
+        });
+
+        // Táblázat gomb a toolbar utolsó span-jába
+        const qlToolbar = document.querySelector('.ql-toolbar');
+        const tableSpan = document.createElement('span');
+        tableSpan.className = 'ql-formats';
+        const tableBtn = document.createElement('button');
+        tableBtn.type = 'button';
+        tableBtn.title = 'Táblázat beszúrása';
+        tableBtn.innerHTML = '⊞';
+        tableBtn.onclick = () => insertTable();
+        tableSpan.appendChild(tableBtn);
+        qlToolbar.appendChild(tableSpan);
+
+        function insertTable() {
+            const rows = parseInt(prompt('Sorok száma:', '3') || '3');
+            const cols = parseInt(prompt('Oszlopok száma:', '3') || '3');
+            if (!rows || !cols || rows < 1 || cols < 1) return;
+            let html = '<table><tbody>';
+            for (let r = 0; r < rows; r++) {
+                html += '<tr>';
+                for (let c = 0; c < cols; c++) {
+                    html += r === 0 ? '<th>&nbsp;</th>' : '<td>&nbsp;</td>';
+                }
+                html += '</tr>';
+            }
+            html += '</tbody></table><p><br></p>';
+            const range = quill.getSelection(true);
+            quill.clipboard.dangerouslyPasteHTML(range ? range.index : quill.getLength(), html);
+        }
+
+        async function quillImageHandler() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/jpeg,image/png,image/gif,image/webp';
+            input.onchange = async () => {
+                const file = input.files[0];
+                if (!file) return;
+                try {
+                    const fd = new FormData();
+                    fd.append('image', file);
+                    const slug = document.getElementById('newsSlug')?.value.trim();
+                    if (slug) fd.append('slug', slug);
+                    const res = await api.upload('/admin/upload', fd);
+                    const range = quill.getSelection(true);
+                    quill.insertEmbed(range.index, 'image', res.url);
+                    quill.setSelection(range.index + 1);
+                } catch (ex) {
+                    alert('Képfeltöltési hiba: ' + ex.message);
+                }
+            };
+            input.click();
+        }
+
+        function quillGetHTML() {
+            const html = typeof quill.getSemanticHTML === 'function'
+                ? quill.getSemanticHTML()
+                : quill.root.innerHTML;
+            if (!html || html === '<p><br></p>' || html.trim() === '') return '';
+            return html;
+        }
+
+        function quillSetHTML(html) {
+            if (!html) { quill.setContents([]); return; }
+            quill.clipboard.dangerouslyPasteHTML(html);
+        }
+
+        requireLoginPage().then(async () => {
+            await loadNews();
+            HashRouter.on('new', () => showAddNews());
+            HashRouter.on('edit/:id', ({ id }) => editNews(Number(id)));
+            HashRouter.onClose(() => closeEditor());
+            HashRouter.dispatch();
+        });
+
+        function autoSlug() {
+            document.getElementById('newsSlug').value = document.getElementById('newsTitle').value.toLowerCase()
+                .replace(/[áàä]/g,'a').replace(/[éè]/g,'e').replace(/[íì]/g,'i')
+                .replace(/[óòöő]/g,'o').replace(/[úùüű]/g,'u')
+                .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+        }
+
+        function updateSeoPreview() {
+            const title = document.getElementById('newsTitle').value.trim() || 'Hír cím';
+            const desc = document.getElementById('newsExcerpt').value.trim() || 'A hír rövid leírása megjelenik itt...';
+            const slug = document.getElementById('newsSlug').value.trim() || 'slug';
+
+            const titleEl = document.getElementById('seoTitle');
+            const descEl = document.getElementById('seoDesc');
+            const titleCountEl = document.getElementById('seoTitleCount');
+            const descCountEl = document.getElementById('seoDescCount');
+
+            const rawTitle = document.getElementById('newsTitle').value.trim();
+            const rawDesc = document.getElementById('newsExcerpt').value.trim();
+
+            titleEl.textContent = title;
+            descEl.textContent = desc;
+            document.getElementById('seoSlug').textContent = slug;
+
+            titleEl.className = 'seo-preview-title' + (rawTitle.length > 60 ? ' too-long' : '');
+            descEl.className = 'seo-preview-desc' + (rawDesc.length > 160 ? ' too-long' : '');
+
+            const tc = rawTitle.length;
+            titleCountEl.textContent = `Cím: ${tc} / 60`;
+            titleCountEl.className = tc > 60 ? 'over' : (tc > 50 ? 'warn' : '');
+
+            const dc = rawDesc.length;
+            descCountEl.textContent = `Leírás: ${dc} / 160`;
+            descCountEl.className = dc > 160 ? 'over' : (dc > 140 ? 'warn' : '');
+        }
+
+        // === Header kép feltöltés ===
+        async function uploadHeaderImage() {
+            const file = document.getElementById('headerImageFile').files[0];
+            if (!file) return;
+            const status = document.getElementById('headerImgStatus');
+            status.textContent = 'Feltöltés...'; status.style.color = 'var(--c-text-l)';
+            try {
+                const fd = new FormData();
+                fd.append('image', file);
+                const slug = document.getElementById('newsSlug')?.value.trim();
+                if (slug) fd.append('slug', slug);
+                const res = await api.upload('/admin/upload', fd);
+                document.getElementById('newsImageUrl').value = res.url;
+                renderHeaderPreview(res.url);
+                status.textContent = 'Kép feltöltve.'; status.style.color = '#16a34a';
+            } catch (ex) {
+                status.textContent = 'Hiba: ' + ex.message; status.style.color = '#dc2626';
+            }
+        }
+
+        function renderHeaderPreview(url) {
+            const wrap = document.getElementById('headerImgPreview');
+            if (!url) { wrap.innerHTML = ''; return; }
+            wrap.innerHTML = `<div class="header-img-preview">
+                <img src="${url}" alt="header kép">
+                <button class="remove-btn" onclick="removeHeaderImage()" title="Eltávolítás">×</button>
+            </div>`;
+        }
+
+        function removeHeaderImage() {
+            document.getElementById('newsImageUrl').value = '';
+            document.getElementById('headerImgPreview').innerHTML = '';
+            document.getElementById('headerImageFile').value = '';
+            document.getElementById('headerImgStatus').textContent = '';
+        }
+
+        // === Galéria feltöltés ===
+        const zone = document.getElementById('newsGalleryZone');
+        zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+        zone.addEventListener('drop', e => {
+            e.preventDefault(); zone.classList.remove('drag-over');
+            const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+            uploadGalleryFiles(files);
+        });
+
+        async function uploadGalleryImages(e) {
+            await uploadGalleryFiles(Array.from(e.target.files));
+            e.target.value = '';
+        }
+
+        async function uploadGalleryFiles(files) {
+            if (!files.length || !editingNewsId) return;
+            const status = document.getElementById('galleryUploadStatus');
+            status.style.color = 'var(--c-text-l)';
+            for (let i = 0; i < files.length; i++) {
+                status.textContent = `Feltöltés: ${i+1}/${files.length}...`;
+                try {
+                    const fd = new FormData();
+                    fd.append('image', files[i]);
+                    const slug = document.getElementById('newsSlug')?.value.trim();
+                    if (slug) fd.append('slug', slug + '-' + (i + 1));
+                    const res = await api.upload('/admin/upload', fd);
+                    await api.post(`/admin/news/${editingNewsId}/images`, { url: res.url, caption: '' });
+                } catch (ex) {
+                    status.textContent = 'Hiba: ' + ex.message; status.style.color = '#dc2626';
+                }
+            }
+            status.textContent = `${files.length} kép feltöltve.`; status.style.color = '#16a34a';
+            await loadNewsGallery();
+        }
+
+        async function loadNewsGallery() {
+            if (!editingNewsId) return;
+            galleryImages = await api.get(`/admin/news/${editingNewsId}/images`);
+            renderGalleryGrid();
+        }
+
+        function renderGalleryGrid() {
+            const grid = document.getElementById('newsGalleryGrid');
+            if (!galleryImages.length) { grid.innerHTML = ''; return; }
+            grid.innerHTML = galleryImages.map((img, i) => `
+                <div class="news-gallery-item" draggable="true" data-id="${img.id}" data-index="${i}">
+                    <div class="news-gallery-item-img">
+                        <img src="${img.url}" alt="">
+                    </div>
+                    <button class="del-img-btn" onclick="deleteGalleryImage(${img.id})">×</button>
+                    <div class="news-gallery-item-footer">
+                        <input type="text" placeholder="Felirat" value="${esc(img.caption)}"
+                            onblur="saveGalleryCaption(${img.id}, this.value)"
+                            onkeydown="if(event.key==='Enter')this.blur()">
+                    </div>
+                </div>
+            `).join('');
+            initGalleryDrag();
+        }
+
+        async function deleteGalleryImage(id) {
+            if (!confirm('Biztosan törli?')) return;
+            await api.delete('/admin/news-images/' + id);
+            galleryImages = galleryImages.filter(i => i.id !== id);
+            renderGalleryGrid();
+        }
+
+        async function saveGalleryCaption(id, caption) {
+            const img = galleryImages.find(i => i.id === id);
+            if (!img || img.caption === caption) return;
+            img.caption = caption;
+            await api.put('/admin/news-images/' + id, { caption });
+        }
+
+        function initGalleryDrag() {
+            document.querySelectorAll('.news-gallery-item').forEach(card => {
+                card.addEventListener('dragstart', e => { galleryDragSrc = card; card.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+                card.addEventListener('dragend', () => { card.classList.remove('dragging'); document.querySelectorAll('.news-gallery-item').forEach(c => c.classList.remove('drag-target')); });
+                card.addEventListener('dragover', e => { e.preventDefault(); if (card !== galleryDragSrc) { document.querySelectorAll('.news-gallery-item').forEach(c => c.classList.remove('drag-target')); card.classList.add('drag-target'); } });
+                card.addEventListener('drop', async e => {
+                    e.preventDefault();
+                    if (!galleryDragSrc || galleryDragSrc === card) return;
+                    const srcIdx = parseInt(galleryDragSrc.dataset.index);
+                    const tgtIdx = parseInt(card.dataset.index);
+                    const [moved] = galleryImages.splice(srcIdx, 1);
+                    galleryImages.splice(tgtIdx, 0, moved);
+                    await api.put(`/admin/news/${editingNewsId}/images/reorder`, { ids: galleryImages.map(i => i.id) });
+                    renderGalleryGrid();
+                });
+            });
+        }
+
+        // === Hír lista ===
+        async function loadNews() {
+            try {
+                const news = await api.get('/admin/news');
+                document.getElementById('newsTable').innerHTML = news.length ? news.map(n => `
+                    <tr>
+                        <td><input type="checkbox" class="news-row-cb" data-id="${n.id}" onchange="updateBulkBar()" style="width:15px;height:15px;cursor:pointer;accent-color:var(--c-primary);"></td>
+                        <td><strong>${esc(n.title)}</strong></td>
+                        <td>${n.date_published || '–'}</td>
+                        <td><span class="badge badge-${n.color_variant}">${esc(n.category)}</span></td>
+                        <td>${n.is_published ? '<span class="badge badge-green">Publikált</span>' : n.publish_at ? `<span class="badge badge-blue" title="${esc(n.publish_at)}">Ütemezett</span>` : '<span class="badge badge-orange">Vázlat</span>'}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editNews(${n.id})">Szerkesztés</button>
+                            <button class="btn btn-sm btn-outline" onclick="cloneNews(${n.id})" title="Másolat készítése">Klón</button>
+                            ${n.is_published ? `<button class="btn btn-sm" style="background:#1877f2;color:#fff;" onclick="shareOnFacebook('${esc(n.slug)}')">FB</button>` : ''}
+                            <button class="btn btn-sm btn-danger" onclick="deleteNews(${n.id})">Törlés</button>
+                        </td>
+                    </tr>
+                `).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--c-text-l);padding:24px;">Még nincsenek hírek.</td></tr>';
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        function showAddNews() {
+            if (HashRouter.current() !== 'new') HashRouter.navigate('#new');
+            editingNewsId = null;
+            galleryImages = [];
+            document.getElementById('editorTitle').textContent = 'Új hír';
+            document.getElementById('newsTitle').value = '';
+            document.getElementById('newsSlug').value = '';
+            document.getElementById('newsDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('newsCategory').value = 'Alapítvány';
+            document.getElementById('newsColor').value = 'green';
+            document.getElementById('newsPublished').checked = true;
+            document.getElementById('newsPublishAt').value = '';
+            document.getElementById('publishAtGroup').style.display = 'none';
+            document.getElementById('newsImageUrl').value = '';
+            document.getElementById('headerImgPreview').innerHTML = '';
+            document.getElementById('headerImgStatus').textContent = '';
+            document.getElementById('newsExcerpt').value = '';
+            quillSetHTML('');
+            document.getElementById('gallerySection').style.display = 'none';
+            document.getElementById('newsGalleryGrid').innerHTML = '';
+            document.getElementById('galleryUploadStatus').textContent = '';
+            document.getElementById('newsEditor').style.display = 'block';
+            document.getElementById('newsEditor').scrollIntoView({ behavior: 'smooth' });
+            updateSeoPreview();
+        }
+
+        document.getElementById('newsPublished').addEventListener('change', function() {
+            document.getElementById('publishAtGroup').style.display = this.checked ? 'none' : 'block';
+        });
+
+        async function editNews(id) {
+            if (HashRouter.current() !== `edit/${id}`) HashRouter.navigate(`#edit/${id}`);
+            try {
+                const n = await api.get('/admin/news/' + id);
+                editingNewsId = id;
+                document.getElementById('editorTitle').textContent = 'Hír szerkesztése';
+                document.getElementById('newsTitle').value = n.title;
+                document.getElementById('newsSlug').value = n.slug;
+                document.getElementById('newsDate').value = n.date_published || '';
+                document.getElementById('newsCategory').value = n.category;
+                document.getElementById('newsColor').value = n.color_variant;
+                document.getElementById('newsPublished').checked = !!n.is_published;
+                document.getElementById('newsPublishAt').value = n.publish_at ? n.publish_at.replace(' ', 'T').slice(0, 16) : '';
+                document.getElementById('publishAtGroup').style.display = n.is_published ? 'none' : 'block';
+                document.getElementById('newsImageUrl').value = n.image_url || '';
+                renderHeaderPreview(n.image_url || '');
+                document.getElementById('headerImgStatus').textContent = '';
+                document.getElementById('newsExcerpt').value = n.excerpt || '';
+                quillSetHTML(n.body || '');
+                document.getElementById('gallerySection').style.display = 'block';
+                document.getElementById('galleryUploadStatus').textContent = '';
+                document.getElementById('fbShareBtn').style.display = n.is_published ? '' : 'none';
+                document.getElementById('newsEditor').style.display = 'block';
+                document.getElementById('newsEditor').scrollIntoView({ behavior: 'smooth' });
+                updateSeoPreview();
+                await loadNewsGallery();
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        function closeEditor() {
+            document.getElementById('newsEditor').style.display = 'none';
+            editingNewsId = null;
+            galleryImages = [];
+            HashRouter.clear();
+        }
+
+        async function saveNews() {
+            const data = {
+                title: document.getElementById('newsTitle').value.trim(),
+                slug: document.getElementById('newsSlug').value.trim(),
+                date_published: document.getElementById('newsDate').value,
+                category: document.getElementById('newsCategory').value,
+                color_variant: document.getElementById('newsColor').value,
+                image_url: document.getElementById('newsImageUrl').value || null,
+                excerpt: document.getElementById('newsExcerpt').value,
+                body: quillGetHTML(),
+                is_published: document.getElementById('newsPublished').checked ? 1 : 0,
+                publish_at: document.getElementById('newsPublishAt').value || null,
+            };
+            if (!data.title) return alert('Cím kötelező!');
+            try {
+                if (editingNewsId) {
+                    await api.put('/admin/news/' + editingNewsId, data);
+                } else {
+                    const res = await api.post('/admin/news', data);
+                    editingNewsId = res.id;
+                    document.getElementById('gallerySection').style.display = 'block';
+                }
+                showToast('Hír sikeresen mentve!');
+                loadNews();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function cloneNews(id) {
+            try {
+                await api.post('/admin/news/' + id + '/clone', {});
+                showToast('Másolat létrehozva (vázlatként mentve).');
+                loadNews();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function deleteNews(id) {
+            if (!confirm('Biztosan törli a hírt?')) return;
+            try { await api.delete('/admin/news/' + id); loadNews(); }
+            catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        const SITE_URL = 'https://www.mintatobbiember.hu';
+
+        function shareOnFacebook(slug) {
+            const url = `${SITE_URL}/hirek/${slug}`;
+            window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank', 'width=600,height=500');
+        }
+
+        function shareOnFacebookEditor() {
+            const slug = document.getElementById('newsSlug').value.trim();
+            if (!slug) return alert('Előbb mentsd el a hírt!');
+            shareOnFacebook(slug);
+        }
+
+        function getSelectedIds() {
+            return [...document.querySelectorAll('.news-row-cb:checked')].map(cb => Number(cb.dataset.id));
+        }
+
+        function updateBulkBar() {
+            const ids = getSelectedIds();
+            const bar = document.getElementById('bulkBar');
+            bar.style.display = ids.length ? 'flex' : 'none';
+            document.getElementById('bulkCount').textContent = `${ids.length} kijelölve`;
+            const all = document.querySelectorAll('.news-row-cb');
+            document.getElementById('selectAll').indeterminate = ids.length > 0 && ids.length < all.length;
+            document.getElementById('selectAll').checked = ids.length === all.length;
+        }
+
+        function toggleSelectAll(cb) {
+            document.querySelectorAll('.news-row-cb').forEach(el => el.checked = cb.checked);
+            updateBulkBar();
+        }
+
+        function clearSelection() {
+            document.querySelectorAll('.news-row-cb').forEach(el => el.checked = false);
+            document.getElementById('selectAll').checked = false;
+            document.getElementById('selectAll').indeterminate = false;
+            updateBulkBar();
+        }
+
+        async function bulkPublish(val) {
+            const ids = getSelectedIds();
+            if (!ids.length) return;
+            try {
+                await Promise.all(ids.map(id => api.put('/admin/news/' + id, { is_published: val })));
+                showToast(val ? `${ids.length} hír publikálva.` : `${ids.length} hír vázlatra állítva.`);
+                clearSelection();
+                loadNews();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function bulkDelete() {
+            const ids = getSelectedIds();
+            if (!ids.length) return;
+            if (!confirm(`Biztosan törli a ${ids.length} kijelölt hírt?`)) return;
+            try {
+                await Promise.all(ids.map(id => api.delete('/admin/news/' + id)));
+                showToast(`${ids.length} hír törölve.`);
+                clearSelection();
+                loadNews();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        function esc(s) { const d = document.createElement('div'); d.textContent = String(s||''); return d.innerHTML; }
+    </script>
+</body>
+</html>
+
+

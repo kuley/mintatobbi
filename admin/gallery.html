@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Galéria</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        /* ── Albumlista nézet ── */
+        .albums-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 16px;
+        }
+        .album-card {
+            border-radius: 12px;
+            overflow: hidden;
+            background: var(--c-surface);
+            border: 1px solid var(--c-border);
+            cursor: pointer;
+            transition: box-shadow 0.18s, transform 0.18s;
+        }
+        .album-card:hover { box-shadow: 0 4px 18px rgba(48,97,199,0.13); transform: translateY(-2px); }
+        .album-card-cover {
+            aspect-ratio: 4/3;
+            background: #f3f4f6;
+            overflow: hidden;
+            position: relative;
+        }
+        .album-card-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .album-card-cover .no-cover {
+            width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2.5rem; color: #d1d5db;
+        }
+        .album-card-info { padding: 12px 14px 14px; }
+        .album-card-info h3 { font-size: 0.95rem; font-weight: 800; margin: 0 0 2px; color: var(--c-text); }
+        .album-card-info .meta { font-size: 0.78rem; color: var(--c-text-l); }
+        .album-card-info .badge-draft {
+            display: inline-block; font-size: 0.68rem; font-weight: 700;
+            background: #fef3c7; color: #b45309; border-radius: 4px; padding: 1px 6px; margin-left: 6px;
+        }
+        .album-card-footer {
+            padding: 8px 14px 12px;
+            display: flex; gap: 6px;
+            border-top: 1px solid var(--c-border);
+        }
+        .album-card-footer button { flex: 1; font-size: 0.78rem; }
+        .album-add-card {
+            border: 2px dashed var(--c-border);
+            border-radius: 12px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            min-height: 200px; cursor: pointer; color: var(--c-text-l);
+            transition: border-color 0.2s, color 0.2s;
+            background: none;
+            gap: 8px; font-size: 0.9rem; font-weight: 700; font-family: inherit;
+        }
+        .album-add-card:hover { border-color: var(--c-primary); color: var(--c-primary); }
+        .album-add-card span { font-size: 2rem; }
+
+        /* ── Album képnézet ── */
+        .album-view-header {
+            display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap;
+        }
+        .album-view-header .back-btn {
+            background: none; border: 1px solid var(--c-border); border-radius: 8px;
+            padding: 6px 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+            color: var(--c-text); font-family: inherit;
+        }
+        .album-view-header .back-btn:hover { background: var(--c-surface); }
+        .album-view-title { font-size: 1.2rem; font-weight: 900; flex: 1; }
+        .album-view-actions { display: flex; gap: 8px; }
+
+        /* ── Feltöltő ── */
+        .gallery-upload-zone {
+            border: 2px dashed var(--c-border);
+            border-radius: var(--radius);
+            padding: 40px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            margin-bottom: 24px;
+            background: #fafafa;
+        }
+        .gallery-upload-zone.drag-over { border-color: var(--c-primary); background: rgba(48,97,199,0.04); }
+        .gallery-upload-zone input[type=file] { display: none; }
+        .gallery-upload-zone .upload-icon { font-size: 2.5rem; margin-bottom: 12px; }
+        .gallery-upload-zone p { color: var(--c-text-l); font-size: 0.9rem; margin: 0; }
+        .gallery-upload-zone strong { color: var(--c-primary); }
+
+        .upload-progress {
+            display: none; background: var(--c-surface); border: 1px solid var(--c-border);
+            border-radius: var(--radius); padding: 16px 20px; margin-bottom: 20px;
+        }
+        .upload-progress-bar-wrap { height: 6px; background: #e5e7eb; border-radius: 99px; margin: 10px 0 6px; overflow: hidden; }
+        .upload-progress-bar { height: 100%; background: var(--c-primary); border-radius: 99px; transition: width 0.2s; }
+        .upload-progress-text { font-size: 0.82rem; color: var(--c-text-l); }
+
+        /* ── Képrács ── */
+        .gallery-grid-admin {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 14px;
+        }
+        .gallery-card {
+            position: relative; border-radius: 10px; overflow: hidden;
+            background: #f3f4f6; border: 1px solid var(--c-border); cursor: grab;
+        }
+        .gallery-card.dragging { opacity: 0.4; cursor: grabbing; }
+        .gallery-card.drag-target { border: 2px solid var(--c-primary); }
+        .gallery-card-img { aspect-ratio: 4/3; overflow: hidden; }
+        .gallery-card-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s; }
+        .gallery-card:hover .gallery-card-img img { transform: scale(1.04); }
+        .gallery-card-footer { padding: 8px 10px; display: flex; align-items: center; gap: 6px; }
+        .gallery-card-footer input {
+            flex: 1; border: 1px solid var(--c-border); border-radius: 6px;
+            padding: 4px 8px; font-size: 0.78rem; font-family: inherit; color: var(--c-text);
+        }
+        .gallery-card-footer input:focus { outline: none; border-color: var(--c-primary); }
+        .gallery-card-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+        .gallery-card-actions button {
+            width: 28px; height: 28px; border: none; border-radius: 6px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; font-size: 0.9rem; line-height: 1;
+        }
+        .btn-delete-img { background: rgba(239,68,68,0.85); color: #fff; }
+        .btn-delete-img:hover { background: #ef4444; }
+        .btn-set-cover { background: rgba(48,97,199,0.85); color: #fff; font-size: 0.65rem !important; width: auto !important; padding: 0 6px !important; }
+        .btn-set-cover:hover { background: var(--c-primary); }
+        .btn-set-cover.is-cover { background: #16a34a; }
+
+        .gallery-empty { text-align: center; padding: 60px 20px; color: var(--c-text-l); grid-column: 1 / -1; }
+        .gallery-empty p { margin-top: 8px; font-size: 0.9rem; }
+
+        /* ── Sorrend mentés sáv ── */
+        #saveOrderBar {
+            display: none; position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
+            background: var(--c-primary); color: #fff; border-radius: 50px; padding: 12px 28px;
+            box-shadow: 0 4px 20px rgba(48,97,199,0.35); font-weight: 800; font-size: 0.9rem;
+            align-items: center; gap: 12px; z-index: 100;
+        }
+        #saveOrderBar button {
+            background: #fff; color: var(--c-primary); border: none; border-radius: 50px;
+            padding: 6px 16px; font-weight: 800; font-size: 0.82rem; cursor: pointer;
+        }
+
+        /* ── Modal ── */
+        .modal-backdrop {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200;
+            align-items: center; justify-content: center;
+        }
+        .modal-backdrop.open { display: flex; }
+        .modal-box {
+            background: #fff; border-radius: 16px; padding: 28px 32px; width: 440px; max-width: 96vw;
+            box-shadow: 0 8px 40px rgba(0,0,0,0.18);
+        }
+        .modal-box h3 { margin: 0 0 20px; font-size: 1.05rem; font-weight: 900; }
+        .modal-box label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 4px; }
+        .modal-box input[type=text], .modal-box textarea {
+            width: 100%; box-sizing: border-box; border: 1px solid var(--c-border); border-radius: 8px;
+            padding: 8px 12px; font-family: inherit; font-size: 0.88rem; margin-bottom: 14px;
+        }
+        .modal-box input:focus, .modal-box textarea:focus { outline: none; border-color: var(--c-primary); }
+        .modal-box textarea { resize: vertical; min-height: 70px; }
+        .modal-box .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
+        .modal-check { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 0.88rem; }
+
+        @media(max-width:768px) {
+            .albums-grid { grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap:12px; }
+            .gallery-grid-admin { grid-template-columns:repeat(auto-fill, minmax(130px,1fr)); gap:10px; }
+            #saveOrderBar { left:16px; right:16px; transform:none; bottom:16px; width:auto; border-radius:14px; padding:12px 16px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <!-- Albumlista nézet -->
+            <div id="viewAlbums">
+                <div class="admin-header">
+                    <h1>Galéria</h1>
+                    <div style="display:flex;gap:10px;align-items:center;">
+                        <a href="../galeria/" target="_blank" class="btn btn-outline btn-sm">Megtekintés</a>
+                    </div>
+                </div>
+                <div class="admin-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+                        <h3>Albumok</h3>
+                        <p style="font-size:0.8rem;color:var(--c-text-l);">Kattints egy albumra a képek kezeléséhez</p>
+                    </div>
+                    <div class="albums-grid" id="albumsGrid"></div>
+                </div>
+            </div>
+
+            <!-- Album képkezelő nézet -->
+            <div id="viewImages" style="display:none;">
+                <div class="admin-header">
+                    <div class="album-view-header" style="width:100%;">
+                        <button class="back-btn" onclick="showAlbums()">← Vissza</button>
+                        <span class="album-view-title" id="albumViewTitle">Album neve</span>
+                        <div class="album-view-actions">
+                            <span id="albumImgCount" style="font-size:0.85rem;color:var(--c-text-l);align-self:center;"></span>
+                            <button class="btn btn-outline btn-sm" onclick="editCurrentAlbum()">Szerkesztés</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteCurrentAlbum()">Törlés</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feltöltő zóna -->
+                <div class="admin-card" style="padding:0;">
+                    <div style="padding:20px 24px 0;">
+                        <h3 style="margin-bottom:4px;">Képek feltöltése</h3>
+                        <p style="font-size:0.82rem;color:var(--c-text-l);margin-bottom:16px;">Húzd ide a képeket, vagy kattints a kiválasztáshoz. Több fájl egyszerre is feltölthető. (JPG, PNG, WebP, GIF, max. 5 MB/kép)</p>
+                    </div>
+                    <div class="gallery-upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+                        <input type="file" id="fileInput" multiple accept="image/jpeg,image/png,image/gif,image/webp">
+                        <div class="upload-icon">🖼️</div>
+                        <p><strong>Kattints a képek kiválasztásához</strong><br>vagy húzd ide a fájlokat</p>
+                    </div>
+                    <div class="upload-progress" id="uploadProgress" style="margin:0 24px 20px;">
+                        <div style="display:flex;justify-content:space-between;">
+                            <strong style="font-size:0.88rem;" id="uploadProgressLabel">Feltöltés...</strong>
+                            <span id="uploadProgressCount" style="font-size:0.82rem;color:var(--c-text-l);"></span>
+                        </div>
+                        <div class="upload-progress-bar-wrap">
+                            <div class="upload-progress-bar" id="uploadProgressBar" style="width:0%"></div>
+                        </div>
+                        <div class="upload-progress-text" id="uploadProgressText"></div>
+                    </div>
+                </div>
+
+                <!-- Képrács -->
+                <div class="admin-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                        <h3>Feltöltött képek</h3>
+                        <p style="font-size:0.8rem;color:var(--c-text-l);">Húzd át a képeket a sorrend megváltoztatásához • Csillaggal jelölt kép = borítókép</p>
+                    </div>
+                    <div class="gallery-grid-admin" id="galleryGrid"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Sorrend mentése sáv -->
+    <div id="saveOrderBar" style="display:none;">
+        <span>Módosítottad a sorrendet</span>
+        <button onclick="saveOrder()">Mentés</button>
+        <button onclick="loadImages(currentAlbumId)" style="background:rgba(255,255,255,0.2);color:#fff;">Visszavonás</button>
+    </div>
+
+    <!-- Album modal (új / szerkeszt) -->
+    <div class="modal-backdrop" id="albumModal">
+        <div class="modal-box">
+            <h3 id="albumModalTitle">Új album</h3>
+            <label>Albumcím *</label>
+            <input type="text" id="albumName" placeholder="pl. Tábor 2024">
+            <label>Leírás</label>
+            <textarea id="albumDesc" placeholder="Rövid leírás (opcionális)"></textarea>
+            <div class="modal-check">
+                <input type="checkbox" id="albumPublished" checked>
+                <label for="albumPublished" style="margin:0;font-weight:600;">Publikált (látható a weboldalon)</label>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-outline" onclick="closeAlbumModal()">Mégse</button>
+                <button class="btn btn-primary" onclick="saveAlbum()">Mentés</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/imageCompress.js"></script>
+    <script>
+        let albums = [];
+        let currentAlbumId = null;
+        let currentAlbum = null;
+        let albumImages = [];
+        let orderChanged = false;
+        let dragSrc = null;
+        let editingAlbumId = null;
+
+        requireLoginPage().then(loadAlbums);
+
+        // ── Albumlista ──
+
+        async function loadAlbums() {
+            try {
+                albums = await api.get('/admin/gallery/albums');
+                renderAlbums();
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        function renderAlbums() {
+            const grid = document.getElementById('albumsGrid');
+            let html = albums.map(a => `
+                <div class="album-card" onclick="openAlbum(${a.id})">
+                    <div class="album-card-cover">
+                        ${a.cover_image_url
+                            ? `<img src="${a.cover_image_url}" alt="${esc(a.name)}" loading="lazy">`
+                            : `<div class="no-cover">📷</div>`}
+                    </div>
+                    <div class="album-card-info">
+                        <h3>${esc(a.name)}${!a.is_published ? '<span class="badge-draft">Rejtett</span>' : ''}</h3>
+                        <div class="meta">${a.image_count} kép</div>
+                    </div>
+                    <div class="album-card-footer" onclick="event.stopPropagation()">
+                        <button class="btn btn-outline btn-sm" onclick="openEditAlbumModal(${a.id})">Szerkesztés</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteAlbum(${a.id})">Törlés</button>
+                    </div>
+                </div>
+            `).join('');
+            html += `<button class="album-add-card" onclick="openNewAlbumModal()"><span>＋</span>Új album</button>`;
+            grid.innerHTML = html;
+        }
+
+        async function openAlbum(id) {
+            currentAlbumId = id;
+            currentAlbum = albums.find(a => a.id === id);
+            document.getElementById('albumViewTitle').textContent = currentAlbum?.name || '';
+            document.getElementById('viewAlbums').style.display = 'none';
+            document.getElementById('viewImages').style.display = '';
+            await loadImages(id);
+        }
+
+        function showAlbums() {
+            document.getElementById('viewImages').style.display = 'none';
+            document.getElementById('viewAlbums').style.display = '';
+            document.getElementById('saveOrderBar').style.display = 'none';
+            currentAlbumId = null;
+            currentAlbum = null;
+            loadAlbums();
+        }
+
+        // ── Album CRUD ──
+
+        function openNewAlbumModal() {
+            editingAlbumId = null;
+            document.getElementById('albumModalTitle').textContent = 'Új album';
+            document.getElementById('albumName').value = '';
+            document.getElementById('albumDesc').value = '';
+            document.getElementById('albumPublished').checked = true;
+            document.getElementById('albumModal').classList.add('open');
+            setTimeout(() => document.getElementById('albumName').focus(), 80);
+        }
+
+        function openEditAlbumModal(id) {
+            const a = albums.find(x => x.id === id);
+            if (!a) return;
+            editingAlbumId = id;
+            document.getElementById('albumModalTitle').textContent = 'Album szerkesztése';
+            document.getElementById('albumName').value = a.name;
+            document.getElementById('albumDesc').value = a.description || '';
+            document.getElementById('albumPublished').checked = !!a.is_published;
+            document.getElementById('albumModal').classList.add('open');
+            setTimeout(() => document.getElementById('albumName').focus(), 80);
+        }
+
+        function editCurrentAlbum() {
+            if (currentAlbumId) openEditAlbumModal(currentAlbumId);
+        }
+
+        function closeAlbumModal() {
+            document.getElementById('albumModal').classList.remove('open');
+        }
+
+        document.getElementById('albumModal').addEventListener('click', function(e) {
+            if (e.target === this) closeAlbumModal();
+        });
+
+        async function saveAlbum() {
+            const name = document.getElementById('albumName').value.trim();
+            if (!name) { alert('Az albumcím megadása kötelező.'); return; }
+            const payload = {
+                name,
+                description: document.getElementById('albumDesc').value.trim(),
+                is_published: document.getElementById('albumPublished').checked,
+            };
+            try {
+                if (editingAlbumId) {
+                    await api.put('/admin/gallery/albums/' + editingAlbumId, payload);
+                } else {
+                    const res = await api.post('/admin/gallery/albums', payload);
+                    // Megnyitjuk az új albumot
+                    closeAlbumModal();
+                    await loadAlbums();
+                    openAlbum(res.id);
+                    return;
+                }
+                closeAlbumModal();
+                await loadAlbums();
+                if (currentAlbumId === editingAlbumId) {
+                    currentAlbum = albums.find(a => a.id === currentAlbumId);
+                    document.getElementById('albumViewTitle').textContent = currentAlbum?.name || '';
+                }
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        async function deleteAlbum(id) {
+            const a = albums.find(x => x.id === id);
+            if (!confirm(`Biztosan törlöd a(z) "${a?.name || ''}" albumot az összes képével együtt?`)) return;
+            try {
+                await api.delete('/admin/gallery/albums/' + id);
+                await loadAlbums();
+                if (currentAlbumId === id) showAlbums();
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        async function deleteCurrentAlbum() {
+            if (currentAlbumId) await deleteAlbum(currentAlbumId);
+        }
+
+        // ── Képkezelés ──
+
+        async function loadImages(albumId) {
+            try {
+                const data = await api.get('/admin/gallery/albums/' + albumId);
+                albumImages = data.images || [];
+                renderGrid();
+                updateCount();
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        function updateCount() {
+            document.getElementById('albumImgCount').textContent = albumImages.length + ' kép';
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('galleryGrid');
+            if (albumImages.length === 0) {
+                grid.innerHTML = '<div class="gallery-empty"><div style="font-size:2.5rem;">📷</div><p>Még nincsenek képek. Tölts fel néhányat!</p></div>';
+                return;
+            }
+            const coverUrl = currentAlbum?.cover_image_url || albumImages[0]?.url;
+            grid.innerHTML = albumImages.map((img, i) => {
+                const isCover = img.url === coverUrl || img.url === currentAlbum?.cover_image_url;
+                return `
+                <div class="gallery-card" draggable="true" data-id="${img.id}" data-index="${i}">
+                    <div class="gallery-card-img">
+                        <img src="${img.url}" alt="${esc(img.caption)}" loading="lazy">
+                    </div>
+                    <div class="gallery-card-actions">
+                        <button class="btn-set-cover${isCover ? ' is-cover' : ''}" onclick="setCover(${img.id}, '${escAttr(img.url)}')" title="${isCover ? 'Borítókép' : 'Beállítás borítóképnek'}">★</button>
+                        <button class="btn-delete-img" onclick="deleteImage(${img.id})" title="Törlés">✕</button>
+                    </div>
+                    <div class="gallery-card-footer">
+                        <input type="text" placeholder="Felirat (opcionális)" value="${esc(img.caption)}"
+                            onblur="saveCaption(${img.id}, this.value)"
+                            onkeydown="if(event.key==='Enter')this.blur()">
+                    </div>
+                </div>`;
+            }).join('');
+            initDragDrop();
+        }
+
+        async function setCover(imgId, url) {
+            if (!currentAlbumId) return;
+            try {
+                await api.put('/admin/gallery/albums/' + currentAlbumId, { cover_image_url: url });
+                if (currentAlbum) currentAlbum.cover_image_url = url;
+                // Frissítjük az albumlistát is
+                const a = albums.find(x => x.id === currentAlbumId);
+                if (a) a.cover_image_url = url;
+                renderGrid();
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        // ── Feltöltés ──
+        const fileInput = document.getElementById('fileInput');
+        const uploadZone = document.getElementById('uploadZone');
+
+        fileInput.addEventListener('change', (e) => handleFiles(Array.from(e.target.files)));
+        uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('drag-over');
+            handleFiles(Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/')));
+        });
+
+        async function handleFiles(files) {
+            if (!files.length || !currentAlbumId) return;
+            const progress = document.getElementById('uploadProgress');
+            const bar = document.getElementById('uploadProgressBar');
+            const label = document.getElementById('uploadProgressLabel');
+            const countEl = document.getElementById('uploadProgressCount');
+            const textEl = document.getElementById('uploadProgressText');
+
+            progress.style.display = 'block';
+            let done = 0, failed = 0;
+
+            for (const file of files) {
+                countEl.textContent = `${done + failed + 1} / ${files.length}`;
+                label.textContent = `Feltöltés: ${file.name}`;
+                textEl.textContent = '';
+                try {
+                    const compressed = await compressImage(file, { maxWidth: 1200, maxHeight: 900, quality: 0.85 });
+                    const fd = new FormData();
+                    fd.append('image', compressed);
+                    const res = await api.upload('/admin/upload', fd);
+                    await api.post(`/admin/gallery/albums/${currentAlbumId}/images`, { url: res.url, caption: '' });
+                    done++;
+                } catch (ex) {
+                    failed++;
+                    textEl.textContent = `Hiba (${file.name}): ${ex.message}`;
+                }
+                bar.style.width = Math.round(((done + failed) / files.length) * 100) + '%';
+            }
+
+            label.textContent = `Kész! ${done} kép feltöltve${failed ? ', ' + failed + ' hiba' : ''}.`;
+            bar.style.background = failed ? '#ef4444' : 'var(--c-success)';
+            setTimeout(() => {
+                progress.style.display = 'none';
+                bar.style.width = '0%';
+                bar.style.background = 'var(--c-primary)';
+            }, 2500);
+
+            fileInput.value = '';
+            await loadImages(currentAlbumId);
+            // Album cover_image_url frissítése (API autómatikusan beállítja)
+            const fresh = await api.get('/admin/gallery/albums/' + currentAlbumId);
+            if (currentAlbum) currentAlbum.cover_image_url = fresh.cover_image_url;
+            const a = albums.find(x => x.id === currentAlbumId);
+            if (a) { a.cover_image_url = fresh.cover_image_url; a.image_count = fresh.images?.length || a.image_count; }
+        }
+
+        // ── Törlés ──
+        async function deleteImage(id) {
+            if (!confirm('Biztosan törlöd a képet?')) return;
+            try {
+                await api.delete('/admin/gallery/album-images/' + id);
+                albumImages = albumImages.filter(img => img.id !== id);
+                renderGrid();
+                updateCount();
+                const a = albums.find(x => x.id === currentAlbumId);
+                if (a) a.image_count = Math.max(0, a.image_count - 1);
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        // ── Felirat mentés ──
+        async function saveCaption(id, caption) {
+            const img = albumImages.find(i => i.id === id);
+            if (!img || img.caption === caption) return;
+            try {
+                await api.put('/admin/gallery/album-images/' + id, { caption });
+                img.caption = caption;
+            } catch (ex) { console.error(ex); }
+        }
+
+        // ── Drag & drop sorrend ──
+        function initDragDrop() {
+            const cards = document.querySelectorAll('.gallery-card');
+            cards.forEach(card => {
+                card.addEventListener('dragstart', (e) => {
+                    dragSrc = card;
+                    card.classList.add('dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+                card.addEventListener('dragend', () => {
+                    card.classList.remove('dragging');
+                    document.querySelectorAll('.gallery-card').forEach(c => c.classList.remove('drag-target'));
+                });
+                card.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    if (card !== dragSrc) {
+                        document.querySelectorAll('.gallery-card').forEach(c => c.classList.remove('drag-target'));
+                        card.classList.add('drag-target');
+                    }
+                });
+                card.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    if (dragSrc && dragSrc !== card) {
+                        const srcIdx = parseInt(dragSrc.dataset.index);
+                        const tgtIdx = parseInt(card.dataset.index);
+                        const [moved] = albumImages.splice(srcIdx, 1);
+                        albumImages.splice(tgtIdx, 0, moved);
+                        renderGrid();
+                        orderChanged = true;
+                        document.getElementById('saveOrderBar').style.display = 'flex';
+                    }
+                });
+            });
+        }
+
+        async function saveOrder() {
+            try {
+                await api.put(`/admin/gallery/albums/${currentAlbumId}/images/reorder`, { ids: albumImages.map(i => i.id) });
+                orderChanged = false;
+                document.getElementById('saveOrderBar').style.display = 'none';
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        // ── Enter az album modal name fieldjén ──
+        document.getElementById('albumName').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') saveAlbum();
+        });
+
+        function esc(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; }
+        function escAttr(s) { return String(s || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    </script>
+</body>
+</html>

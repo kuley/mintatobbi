@@ -1,0 +1,232 @@
+﻿<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Felhasználók</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        .role-badge { display:inline-block; padding:3px 12px; border-radius:50px; font-size:0.75rem; font-weight:800; }
+        .role-admin  { background:#dbeafe; color:#1d4ed8; }
+        .role-editor { background:#f3f4f6; color:#374151; }
+
+        #adminToast {
+            position:fixed; bottom:32px; right:32px; z-index:9999;
+            padding:14px 22px; border-radius:10px;
+            font-size:0.92rem; font-weight:700;
+            box-shadow:0 6px 24px rgba(0,0,0,0.18);
+            transform:translateY(20px); opacity:0;
+            transition:opacity .25s, transform .25s;
+            pointer-events:none;
+        }
+        #adminToast.show { opacity:1; transform:translateY(0); }
+        #adminToast.toast-success { background:#16a34a; color:#fff; }
+        #adminToast.toast-error   { background:#dc2626; color:#fff; }
+    </style>
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1>Felhasználók</h1>
+                <button class="btn btn-primary" onclick="showAddForm()">+ Új felhasználó</button>
+            </div>
+
+            <!-- Szerkesztő / Hozzáadás -->
+            <div class="admin-card" id="userEditor" style="display:none;">
+                <h3 style="margin-bottom:16px;" id="editorTitle">Új felhasználó</h3>
+                <input type="hidden" id="editingUserId">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Felhasználónév *</label>
+                        <input type="text" id="uUsername" placeholder="pl. szabo.anna">
+                    </div>
+                    <div class="form-group">
+                        <label>Megjelenített név</label>
+                        <input type="text" id="uDisplayName" placeholder="pl. Szabó Anna">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Szerepkör</label>
+                        <select id="uRole">
+                            <option value="editor">Szerkesztő (csak tartalom: hírek, galéria, programok)</option>
+                            <option value="admin">Adminisztrátor (teljes hozzáférés)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label id="passLabel">Jelszó *</label>
+                        <input type="password" id="uPassword" placeholder="Minimum 6 karakter">
+                        <small id="passHint" style="color:var(--c-text-l);font-size:0.75rem;display:none;">
+                            Hagyd üresen, ha nem szeretnéd megváltoztatni.
+                        </small>
+                    </div>
+                </div>
+                <div style="display:flex;gap:12px;">
+                    <button class="btn btn-primary" onclick="saveUser()">Mentés</button>
+                    <button class="btn btn-outline" onclick="closeEditor()">Mégse</button>
+                </div>
+            </div>
+
+            <!-- Felhasználók listája -->
+            <div class="admin-card">
+                <p style="font-size:0.82rem;color:var(--c-text-l);margin-bottom:16px;">
+                    <strong>Szerkesztő</strong> csak a tartalom kezeléséhez fér hozzá (hírek, galéria, programok).<br>
+                    <strong>Adminisztrátor</strong> minden beállítást és a felhasználókat is kezelheti.
+                </p>
+                <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Felhasználónév</th>
+                            <th>Megjelenített név</th>
+                            <th>Szerepkör</th>
+                            <th>Műveletek</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTable"></tbody>
+                </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="adminToast"></div>
+
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/hash-router.js"></script>
+    <script>
+        requireLoginPage().then(async () => {
+            if (!isAdmin()) {
+                document.querySelector('.admin-main').innerHTML = '<div class="admin-card"><p>Nincs jogosultságod ehhez az oldalhoz.</p></div>';
+                return;
+            }
+            await loadUsers();
+            HashRouter.on('new', () => showAddForm());
+            HashRouter.on('edit/:id', ({ id }) => {
+                const btn = document.querySelector(`button[onclick*="editUser(${id},"]`);
+                if (btn) btn.click();
+            });
+            HashRouter.onClose(() => closeEditor());
+            HashRouter.dispatch();
+        });
+
+        async function loadUsers() {
+            try {
+                const users = await api.get('/admin/users');
+                const tbody = document.getElementById('usersTable');
+                tbody.innerHTML = users.map(u => `
+                    <tr>
+                        <td><strong>${esc(u.username)}</strong></td>
+                        <td>${esc(u.display_name || '–')}</td>
+                        <td><span class="role-badge role-${u.role}">${u.role === 'admin' ? 'Adminisztrátor' : 'Szerkesztő'}</span></td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editUser(${u.id}, '${esc(u.username)}', '${esc(u.display_name || '')}', '${u.role}')">Szerkesztés</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id}, '${esc(u.username)}')">Törlés</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        function showAddForm() {
+            if (HashRouter.current() !== 'new') HashRouter.navigate('#new');
+            document.getElementById('editorTitle').textContent = 'Új felhasználó';
+            document.getElementById('editingUserId').value = '';
+            document.getElementById('uUsername').value = '';
+            document.getElementById('uUsername').disabled = false;
+            document.getElementById('uDisplayName').value = '';
+            document.getElementById('uRole').value = 'editor';
+            document.getElementById('uPassword').value = '';
+            document.getElementById('passLabel').textContent = 'Jelszó *';
+            document.getElementById('passHint').style.display = 'none';
+            document.getElementById('userEditor').style.display = 'block';
+            document.getElementById('uUsername').focus();
+        }
+
+        function editUser(id, username, displayName, role) {
+            if (HashRouter.current() !== `edit/${id}`) HashRouter.navigate(`#edit/${id}`);
+            document.getElementById('editorTitle').textContent = 'Felhasználó szerkesztése';
+            document.getElementById('editingUserId').value = id;
+            document.getElementById('uUsername').value = username;
+            document.getElementById('uUsername').disabled = true;
+            document.getElementById('uDisplayName').value = displayName;
+            document.getElementById('uRole').value = role;
+            document.getElementById('uPassword').value = '';
+            document.getElementById('passLabel').textContent = 'Új jelszó';
+            document.getElementById('passHint').style.display = 'block';
+            document.getElementById('userEditor').style.display = 'block';
+        }
+
+        function closeEditor() {
+            document.getElementById('userEditor').style.display = 'none';
+            HashRouter.clear();
+        }
+
+        async function saveUser() {
+            const editingId = document.getElementById('editingUserId').value;
+            const password = document.getElementById('uPassword').value;
+
+            if (editingId) {
+                const data = {
+                    display_name: document.getElementById('uDisplayName').value.trim(),
+                    role: document.getElementById('uRole').value,
+                };
+                if (password) {
+                    if (password.length < 6) return showToast('A jelszó minimum 6 karakter!', 'error');
+                    data.password = password;
+                }
+                try {
+                    await api.put('/admin/users/' + editingId, data);
+                    showToast('Felhasználó mentve!');
+                    closeEditor();
+                    loadUsers();
+                } catch (ex) { showToast(ex.message, 'error'); }
+            } else {
+                const username = document.getElementById('uUsername').value.trim();
+                if (!username) return showToast('Felhasználónév kötelező!', 'error');
+                if (!password || password.length < 6) return showToast('A jelszó minimum 6 karakter!', 'error');
+                try {
+                    await api.post('/admin/users', {
+                        username,
+                        display_name: document.getElementById('uDisplayName').value.trim(),
+                        role: document.getElementById('uRole').value,
+                        password,
+                    });
+                    showToast('Felhasználó létrehozva!');
+                    closeEditor();
+                    loadUsers();
+                } catch (ex) { showToast(ex.message, 'error'); }
+            }
+        }
+
+        async function deleteUser(id, username) {
+            if (!confirm(`Biztosan törli "${username}" felhasználót?`)) return;
+            try {
+                await api.delete('/admin/users/' + id);
+                showToast('Felhasználó törölve.');
+                loadUsers();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        let toastTimer;
+        function showToast(msg, type = 'success') {
+            const t = document.getElementById('adminToast');
+            t.textContent = (type === 'success' ? '✓ ' : '✕ ') + msg;
+            t.className = 'show toast-' + type;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.className = ''; }, 3000);
+        }
+
+        function esc(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; }
+    </script>
+</body>
+</html>
+

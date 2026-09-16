@@ -1,0 +1,17 @@
+Options +FollowSymLinks
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]
+
+# Könyvtárlistázás tiltása
+Options -Indexes
+
+# Érzékeny fájlok közvetlen elérésének blokkolása
+<FilesMatch "^(database|app|setup)\.php$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "\.(log|json|env)$">
+    Require all denied
+</FilesMatch>

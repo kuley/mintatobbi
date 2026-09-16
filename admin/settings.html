@@ -1,0 +1,441 @@
+﻿<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Beállítások</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        #adminToast {
+            position:fixed; bottom:32px; right:32px; z-index:9999;
+            padding:14px 22px; border-radius:10px; font-size:0.92rem; font-weight:700;
+            box-shadow:0 6px 24px rgba(0,0,0,0.18); transform:translateY(20px); opacity:0;
+            transition:opacity .25s, transform .25s; pointer-events:none;
+        }
+        #adminToast.show { opacity:1; transform:translateY(0); }
+        #adminToast.toast-success { background:#16a34a; color:#fff; }
+        #adminToast.toast-error   { background:#dc2626; color:#fff; }
+        .pass-strength { height:4px; border-radius:2px; margin-top:6px; transition:width .3s, background .3s; width:0; }
+        .pass-strength-label { font-size:0.75rem; margin-top:4px; font-weight:700; }
+
+        @media(max-width:768px) {
+            /* Logó sor: gombok egymás alá */
+            .logo-action-row { flex-direction:column !important; align-items:flex-start !important; }
+            /* Logo kép teljes szélesség */
+            #logoPreview { max-width:100%; }
+            /* Mentés gomb teljes szélesség */
+            #settingsForm .btn,
+            #passForm .btn { width:100%; justify-content:center; margin-top:4px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1>Webhely beállítások</h1>
+            </div>
+            <div class="admin-card" style="margin-bottom:24px;">
+                <h3 style="margin-bottom:16px;">Header logó</h3>
+                <div id="logoPreviewWrap" style="margin-bottom:12px;display:none;">
+                    <img id="logoPreview" src="" alt="Logó előnézet" style="max-height:80px;max-width:300px;border-radius:8px;border:1px solid #e5e7eb;">
+                </div>
+                <div class="logo-action-row" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+                    <label class="btn btn-primary" style="cursor:pointer;margin:0;">
+                        Logó feltöltése
+                        <input type="file" id="logoFileInput" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none;">
+                    </label>
+                    <span id="logoUploadStatus" style="font-size:14px;color:#6b7280;"></span>
+                    <button type="button" id="logoRemoveBtn" class="btn" style="display:none;background:#fee2e2;color:#dc2626;border:none;">Logó eltávolítása</button>
+                </div>
+                <p style="margin-top:8px;font-size:13px;color:#9ca3af;">JPG, PNG, GIF vagy WebP, maximum 5 MB. Ha nincs feltöltve logó, az alapértelmezett SVG ikon jelenik meg.</p>
+            </div>
+
+            <div class="admin-card">
+                <form id="settingsForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Oldal címe</label>
+                            <input type="text" id="s_site_title">
+                        </div>
+                        <div class="form-group">
+                            <label>Meta leírás</label>
+                            <input type="text" id="s_site_description">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Kapcsolat e-mail</label>
+                            <input type="email" id="s_contact_email">
+                        </div>
+                        <div class="form-group">
+                            <label>Helyszín</label>
+                            <input type="text" id="s_contact_location">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Facebook URL</label>
+                            <input type="url" id="s_facebook_url">
+                        </div>
+                        <div class="form-group">
+                            <label>YouTube URL</label>
+                            <input type="url" id="s_youtube_url">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>PayPal adományozás URL</label>
+                        <input type="url" id="s_paypal_url" placeholder="https://paypal.me/...">
+                        <small style="color:#888;">Ha üres, a gomb nem jelenik meg az oldalon.</small>
+                    </div>
+                    <div class="form-group">
+                        <label>Lábléc szöveg</label>
+                        <input type="text" id="s_footer_text">
+                    </div>
+                    <div class="form-group">
+                        <label>Szerzői jog szöveg</label>
+                        <input type="text" id="s_copyright_text">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Beállítások mentése</button>
+                </form>
+            </div>
+
+            <div class="admin-card" style="margin-top:24px;">
+                <h3 style="margin-bottom:16px;">Jelszó változtatás</h3>
+                <form id="passForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Új jelszó</label>
+                            <input type="password" id="newPass" required oninput="checkStrength(this.value)">
+                            <div class="pass-strength" id="passStrengthBar"></div>
+                            <div class="pass-strength-label" id="passStrengthLabel"></div>
+                        </div>
+                        <div class="form-group">
+                            <label>Új jelszó megerősítése</label>
+                            <input type="password" id="newPassConfirm" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Jelszó mentése</button>
+                </form>
+            </div>
+
+            <div class="admin-card" style="margin-top:24px;" id="tfaCard">
+                <h3 style="margin-bottom:8px;">Kétfaktoros hitelesítés (2FA)</h3>
+                <p style="font-size:0.85rem;color:var(--c-text-l);margin-bottom:16px;">
+                    TOTP-alapú hitelesítés Google Authenticator, Authy vagy hasonló alkalmazással.
+                </p>
+                <div id="tfa2Status" style="margin-bottom:16px;"></div>
+                <div id="tfaSetupBox" style="display:none;">
+                    <p style="font-size:0.85rem;margin-bottom:12px;">Olvasd be a QR-kódot az authenticator alkalmazással, majd add meg az első kódot a megerősítéshez.</p>
+                    <img id="tfaQrImg" src="" alt="QR kód" style="width:200px;height:200px;border-radius:10px;border:1px solid var(--c-border);display:block;margin-bottom:12px;">
+                    <p style="font-size:0.75rem;color:var(--c-text-l);margin-bottom:12px;">Kézi beviteli kulcs: <code id="tfaSecretText" style="font-size:0.8rem;letter-spacing:.1em;"></code></p>
+                    <div class="form-group" style="max-width:200px;">
+                        <label>Megerősítő kód</label>
+                        <input type="text" id="tfaVerifyCode" maxlength="6" inputmode="numeric" placeholder="000000">
+                    </div>
+                    <div style="display:flex;gap:12px;margin-top:12px;">
+                        <button class="btn btn-primary" onclick="enableTfa()">2FA bekapcsolása</button>
+                        <button class="btn btn-outline" onclick="document.getElementById('tfaSetupBox').style.display='none'">Mégse</button>
+                    </div>
+                </div>
+                <div id="tfaDisableBox" style="display:none;max-width:320px;">
+                    <p style="font-size:0.85rem;color:#dc2626;margin-bottom:12px;">A kikapcsoláshoz add meg a jelszavadat.</p>
+                    <div class="form-group">
+                        <label>Jelszó</label>
+                        <input type="password" id="tfaDisablePass" placeholder="••••••">
+                    </div>
+                    <div style="display:flex;gap:12px;margin-top:12px;">
+                        <button class="btn btn-danger" onclick="disableTfa()">2FA kikapcsolása</button>
+                        <button class="btn btn-outline" onclick="document.getElementById('tfaDisableBox').style.display='none'">Mégse</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="admin-card" style="margin-top:8px;">
+                <h3 style="margin-bottom:8px;">Adatbázis migráció</h3>
+                <p style="font-size:0.82rem;color:var(--c-text-l);margin-bottom:14px;">Ha új funkciók után hiányoznak adatbázis táblák (pl. galéria albumok), futtasd le a migrációt.</p>
+                <button class="btn btn-outline" onclick="runMigration()" id="migrateBtn">Migráció futtatása</button>
+                <span id="migrateStatus" style="margin-left:12px;font-size:0.82rem;"></span>
+            </div>
+        </main>
+    </div>
+    <div id="adminToast"></div>
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/imageCompress.js"></script>
+    <script>
+        let toastTimer;
+        function showToast(msg, type = 'success') {
+            const t = document.getElementById('adminToast');
+            t.textContent = (type === 'success' ? '✓ ' : '✕ ') + msg;
+            t.className = 'show toast-' + type;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.className = ''; }, 3500);
+        }
+
+        function checkStrength(val) {
+            const bar = document.getElementById('passStrengthBar');
+            const lbl = document.getElementById('passStrengthLabel');
+            let score = 0;
+            if (val.length >= 8) score++;
+            if (val.length >= 12) score++;
+            if (/[A-Z]/.test(val)) score++;
+            if (/[0-9]/.test(val)) score++;
+            if (/[^A-Za-z0-9]/.test(val)) score++;
+            const levels = [
+                { w: '20%', bg: '#ef4444', label: 'Nagyon gyenge' },
+                { w: '40%', bg: '#f97316', label: 'Gyenge' },
+                { w: '60%', bg: '#eab308', label: 'Közepes' },
+                { w: '80%', bg: '#22c55e', label: 'Erős' },
+                { w: '100%', bg: '#16a34a', label: 'Nagyon erős' },
+            ];
+            const l = levels[Math.max(0, score - 1)];
+            if (!val) { bar.style.width = '0'; lbl.textContent = ''; return; }
+            bar.style.width = l.w; bar.style.background = l.bg;
+            lbl.textContent = l.label; lbl.style.color = l.bg;
+        }
+
+        requireLoginPage().then(async () => {
+            if (!isAdmin()) {
+                document.querySelector('.admin-main').innerHTML = '<div class="admin-card"><p>Nincs jogosultságod ehhez az oldalhoz.</p></div>';
+                return;
+            }
+            try {
+                const s = await api.get('/admin/settings');
+                const keys = ['site_title','site_description','contact_email','contact_location','facebook_url','youtube_url','paypal_url','footer_text','copyright_text'];
+                keys.forEach(k => {
+                    const el = document.getElementById('s_' + k);
+                    if (el) el.value = s[k] || '';
+                });
+                if (s.logo_url) {
+                    showLogoPreview(s.logo_url);
+                }
+            } catch (ex) { console.error(ex); }
+            await loadTfaStatus();
+        });
+
+        function showLogoPreview(url) {
+            const preview = document.getElementById('logoPreview');
+            const wrap = document.getElementById('logoPreviewWrap');
+            const removeBtn = document.getElementById('logoRemoveBtn');
+            preview.src = url;
+            wrap.style.display = 'block';
+            removeBtn.style.display = 'inline-block';
+        }
+
+        document.getElementById('logoFileInput').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const status = document.getElementById('logoUploadStatus');
+            status.textContent = 'Tömörítés és feltöltés...';
+            try {
+                const compressed = await compressImage(file, { maxWidth: 400, maxHeight: 200, quality: 0.9 });
+                const fd = new FormData();
+                fd.append('image', compressed);
+                const res = await api.upload('/admin/upload', fd);
+                const logoUrl = res.url;
+                await api.put('/admin/settings', { logo_url: logoUrl });
+                showLogoPreview(res.url);
+                status.textContent = 'Logó sikeresen feltöltve!';
+                status.style.color = '#16a34a';
+            } catch (ex) {
+                status.textContent = 'Hiba: ' + ex.message;
+                status.style.color = '#dc2626';
+            }
+            e.target.value = '';
+        });
+
+        document.getElementById('logoRemoveBtn').addEventListener('click', async () => {
+            if (!confirm('Biztosan eltávolítod a logót?')) return;
+            try {
+                await api.put('/admin/settings', { logo_url: '' });
+                document.getElementById('logoPreviewWrap').style.display = 'none';
+                document.getElementById('logoRemoveBtn').style.display = 'none';
+                document.getElementById('logoUploadStatus').textContent = '';
+                showToast('Logó eltávolítva.');
+            } catch (ex) { showToast('Hiba: ' + ex.message, 'error'); }
+        });
+
+        let formDirty = false;
+        document.getElementById('settingsForm').addEventListener('input', () => formDirty = true);
+        window.addEventListener('beforeunload', e => {
+            if (formDirty) { e.preventDefault(); e.returnValue = ''; }
+        });
+
+        document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await api.put('/admin/settings', {
+                    site_title: document.getElementById('s_site_title').value,
+                    site_description: document.getElementById('s_site_description').value,
+                    contact_email: document.getElementById('s_contact_email').value,
+                    contact_location: document.getElementById('s_contact_location').value,
+                    facebook_url: document.getElementById('s_facebook_url').value,
+                    youtube_url: document.getElementById('s_youtube_url').value,
+                    paypal_url: document.getElementById('s_paypal_url').value,
+                    footer_text: document.getElementById('s_footer_text').value,
+                    copyright_text: document.getElementById('s_copyright_text').value,
+                });
+                formDirty = false;
+                showToast('Beállítások elmentve!');
+            } catch (ex) { showToast('Hiba: ' + ex.message, 'error'); }
+        });
+
+        document.getElementById('passForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const p1 = document.getElementById('newPass').value;
+            const p2 = document.getElementById('newPassConfirm').value;
+            if (p1 !== p2) return showToast('A jelszavak nem egyeznek!', 'error');
+            if (p1.length < 8) return showToast('Legalább 8 karakter szükséges!', 'error');
+            try {
+                await api.put('/admin/settings', { admin_password: p1 });
+                showToast('Jelszó frissítve!');
+                document.getElementById('newPass').value = '';
+                document.getElementById('newPassConfirm').value = '';
+                checkStrength('');
+            } catch (ex) { showToast('Hiba: ' + ex.message, 'error'); }
+        });
+
+        const HERO_PAGES = [
+            { key: 'hero_bg_hirek', label: 'Hírek', preview: 'hirek-hero' },
+            { key: 'hero_bg_programok', label: 'Programok', preview: 'programok-hero' },
+            { key: 'hero_bg_galeria', label: 'Galéria', preview: 'galeria-hero' },
+            { key: 'hero_bg_beszamolok', label: 'Beszámolók', preview: 'beszamolok-hero' },
+            { key: 'hero_bg_naplo', label: 'Zoli naplója', preview: 'naplo-hero' },
+            { key: 'hero_bg_kapcsolat', label: 'Kapcsolat', preview: 'kapcsolat-hero' },
+            { key: 'hero_bg_kereses', label: 'Keresés', preview: 'search-hero' },
+        ];
+
+        function renderHeroImageList(settings) {
+            const container = document.getElementById('heroImageList');
+            container.innerHTML = HERO_PAGES.map(p => {
+                const url = settings[p.key] || '';
+                return `<div style="display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--c-border);">
+                    <div style="min-width:120px;font-weight:800;font-size:0.9rem;">${p.label}</div>
+                    <div style="flex:1;">
+                        <input type="hidden" id="hi_${p.key}" value="${url}">
+                        <div id="hi_preview_${p.key}" style="margin-bottom:6px;">
+                            ${url ? `<img src="${url}" style="max-height:60px;max-width:200px;border-radius:6px;border:1px solid var(--c-border);">` : '<span style="font-size:0.8rem;color:#9ca3af;">Nincs beállítva</span>'}
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:center;">
+                            <label class="btn btn-sm btn-primary" style="cursor:pointer;margin:0;padding:6px 12px;font-size:0.8rem;">
+                                Kép feltöltése
+                                <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none;" onchange="uploadHeroBg(event,'${p.key}')">
+                            </label>
+                            ${url ? `<button class="btn btn-sm" style="background:#fee2e2;color:#dc2626;border:none;font-size:0.8rem;padding:6px 12px;" onclick="removeHeroBg('${p.key}')">Eltávolítás</button>` : ''}
+                            <span id="hi_status_${p.key}" style="font-size:0.78rem;color:#6b7280;"></span>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        async function uploadHeroBg(event, key) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const status = document.getElementById('hi_status_' + key);
+            status.textContent = 'Feltöltés...';
+            try {
+                const fd = new FormData();
+                fd.append('image', file);
+                const res = await api.upload('/admin/upload', fd);
+                await api.put('/admin/settings', { [key]: res.url });
+                document.getElementById('hi_' + key).value = res.url;
+                const previewDiv = document.getElementById('hi_preview_' + key);
+                previewDiv.innerHTML = `<img src="${res.url}" style="max-height:60px;max-width:200px;border-radius:6px;border:1px solid var(--c-border);">`;
+                status.textContent = '✓ Mentve!';
+                status.style.color = '#16a34a';
+                const s = await api.get('/admin/settings');
+                renderHeroImageList(s);
+            } catch (ex) {
+                status.textContent = 'Hiba: ' + ex.message;
+                status.style.color = '#dc2626';
+            }
+            event.target.value = '';
+        }
+
+        async function removeHeroBg(key) {
+            try {
+                await api.put('/admin/settings', { [key]: '' });
+                document.getElementById('hi_' + key).value = '';
+                const s = await api.get('/admin/settings');
+                renderHeroImageList(s);
+                showToast('Hero kép eltávolítva.');
+            } catch (ex) { showToast('Hiba: ' + ex.message, 'error'); }
+        }
+
+        async function loadTfaStatus() {
+            try {
+                const data = await api.get('/admin/2fa/status');
+                const statusDiv = document.getElementById('tfa2Status');
+                if (data.enabled) {
+                    statusDiv.innerHTML = '<span style="color:#16a34a;font-weight:800;">✓ A kétfaktoros hitelesítés aktív.</span> &nbsp;<button class="btn btn-sm btn-danger" onclick="document.getElementById(\'tfaDisableBox\').style.display=\'block\'">Kikapcsolás</button>';
+                } else {
+                    statusDiv.innerHTML = '<span style="color:#64748b;font-weight:700;">A kétfaktoros hitelesítés nincs bekapcsolva.</span> &nbsp;<button class="btn btn-sm btn-primary" onclick="startTfaSetup()">Bekapcsolás</button>';
+                }
+            } catch (ex) { /* 2FA API nem elérhető */ }
+        }
+
+        async function startTfaSetup() {
+            try {
+                const data = await api.get('/admin/2fa/setup');
+                document.getElementById('tfaQrImg').src = data.qr_url;
+                document.getElementById('tfaSecretText').textContent = data.secret;
+                document.getElementById('tfaVerifyCode').value = '';
+                document.getElementById('tfaSetupBox').style.display = 'block';
+            } catch (ex) { showToast('Hiba: ' + ex.message, 'error'); }
+        }
+
+        async function enableTfa() {
+            const code = document.getElementById('tfaVerifyCode').value.trim();
+            if (!code) return showToast('Add meg a kódot!', 'error');
+            try {
+                await api.post('/admin/2fa/enable', { code });
+                showToast('2FA sikeresen bekapcsolva!');
+                document.getElementById('tfaSetupBox').style.display = 'none';
+                await loadTfaStatus();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function disableTfa() {
+            const password = document.getElementById('tfaDisablePass').value;
+            if (!password) return showToast('Add meg a jelszavad!', 'error');
+            try {
+                await api.post('/admin/2fa/disable', { password });
+                showToast('2FA kikapcsolva.');
+                document.getElementById('tfaDisableBox').style.display = 'none';
+                document.getElementById('tfaDisablePass').value = '';
+                await loadTfaStatus();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function runMigration() {
+            const btn = document.getElementById('migrateBtn');
+            const status = document.getElementById('migrateStatus');
+            btn.disabled = true;
+            status.textContent = 'Futtatás...';
+            status.style.color = 'var(--c-text-l)';
+            try {
+                const res = await api.post('/admin/migrate', {});
+                const allOk = Object.values(res.results).every(v => v === 'ok');
+                status.textContent = allOk ? '✓ Sikeres!' : '⚠ ' + JSON.stringify(res.results);
+                status.style.color = allOk ? 'var(--c-success)' : 'var(--c-warning)';
+                if (allOk) showToast('Migráció sikeresen lefutott!');
+            } catch (ex) {
+                status.textContent = '✕ Hiba: ' + ex.message;
+                status.style.color = 'var(--c-danger)';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>
+
+

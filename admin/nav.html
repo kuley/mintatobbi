@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Navigáció</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        .nav-list { display:flex; flex-direction:column; gap:8px; }
+
+        .nav-item {
+            display:flex; align-items:center; gap:12px;
+            padding:12px 16px; background:#f9fafb;
+            border:1px solid var(--c-border); border-radius:10px;
+            cursor:grab; transition:box-shadow .15s, background .15s;
+            user-select:none;
+        }
+        .nav-item:hover { background:#f0f4ff; border-color:var(--c-primary); }
+        .nav-item.dragging { opacity:0.4; cursor:grabbing; }
+        .nav-item.drag-over { box-shadow:0 0 0 2px var(--c-primary); background:#e8efff; }
+
+        .nav-item-handle { font-size:1.2rem; color:#9ca3af; flex-shrink:0; cursor:grab; }
+        .nav-item-label { font-weight:800; font-size:0.95rem; flex:1; }
+        .nav-item-url { font-size:0.8rem; color:var(--c-text-l); flex:1; }
+        .nav-item-actions { display:flex; gap:6px; flex-shrink:0; }
+
+        .edit-inline {
+            display:none; flex-direction:column; gap:8px;
+            padding:12px 16px; background:#fff;
+            border:2px solid var(--c-primary); border-radius:10px; margin-top:4px;
+        }
+        .edit-inline.open { display:flex; }
+        .edit-inline .form-row { margin:0; }
+        .edit-inline-actions { display:flex; gap:8px; }
+
+        #adminToast {
+            position:fixed; bottom:32px; right:32px; z-index:9999;
+            padding:14px 22px; border-radius:10px;
+            font-size:0.92rem; font-weight:700;
+            box-shadow:0 6px 24px rgba(0,0,0,0.18);
+            transform:translateY(20px); opacity:0;
+            transition:opacity .25s, transform .25s;
+            pointer-events:none;
+        }
+        #adminToast.show { opacity:1; transform:translateY(0); }
+        #adminToast.toast-success { background:#16a34a; color:#fff; }
+        #adminToast.toast-error   { background:#dc2626; color:#fff; }
+
+        @media(max-width:768px) {
+            .nav-item { flex-wrap:wrap; gap:8px; padding:10px 12px; }
+            .nav-item-label { flex:1 1 calc(100% - 80px); font-size:0.88rem; }
+            .nav-item-url { flex:1 1 100%; order:3; font-size:0.75rem; }
+            .nav-item-actions { order:2; flex-shrink:0; }
+            .edit-inline .form-row { grid-template-columns:1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1>Navigáció menü</h1>
+                <button class="btn btn-primary" onclick="showAddForm()">+ Új menüpont</button>
+            </div>
+
+            <!-- Új menüpont form -->
+            <div class="admin-card" id="addNavForm" style="display:none;">
+                <h3 style="margin-bottom:16px;">Új menüpont</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Felirat</label>
+                        <input type="text" id="navLabel" placeholder="Pl.: Rólunk">
+                    </div>
+                    <div class="form-group">
+                        <label>URL</label>
+                        <input type="text" id="navUrl" placeholder="/rolunk/">
+                    </div>
+                </div>
+                <div style="display:flex;gap:12px;align-items:center;">
+                    <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;font-weight:700;cursor:pointer;">
+                        <input type="checkbox" id="navIsBtn"> Gomb stílus
+                    </label>
+                    <button class="btn btn-primary" onclick="addNavItem()">Hozzáadás</button>
+                    <button class="btn btn-outline" onclick="document.getElementById('addNavForm').style.display='none';HashRouter.clear()">Mégse</button>
+                </div>
+            </div>
+
+            <!-- Menüpontok listája -->
+            <div class="admin-card">
+                <p style="font-size:0.82rem;color:var(--c-text-l);margin-bottom:16px;">
+                    Húzd át a sorokat a sorrend megváltoztatásához. A változtatás automatikusan mentődik.
+                </p>
+                <div class="nav-list" id="navList"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="adminToast"></div>
+
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/hash-router.js"></script>
+    <script>
+        let navItems = [];
+        let dragSrc = null;
+
+        requireLoginPage().then(async () => {
+            if (!isAdmin()) {
+                document.querySelector('.admin-main').innerHTML = '<div class="admin-card"><p>Nincs jogosultságod ehhez az oldalhoz.</p></div>';
+                return;
+            }
+            await loadNav();
+            HashRouter.on('new', () => {
+                const f = document.getElementById('addNavForm');
+                f.style.display = 'block';
+                document.getElementById('navLabel').focus();
+            });
+            HashRouter.onClose(() => {
+                document.getElementById('addNavForm').style.display = 'none';
+            });
+            HashRouter.dispatch();
+        });
+
+        async function loadNav() {
+            try {
+                navItems = await api.get('/admin/nav');
+                renderList();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        function renderList() {
+            const list = document.getElementById('navList');
+            if (!navItems.length) {
+                list.innerHTML = '<p style="color:var(--c-text-l);text-align:center;padding:24px;">Még nincsenek menüpontok.</p>';
+                return;
+            }
+            list.innerHTML = navItems.map((n, i) => `
+                <div class="nav-item" draggable="true" data-id="${n.id}" data-index="${i}">
+                    <span class="nav-item-handle" title="Húzd a sorrend megváltoztatásához">⠿</span>
+                    <span class="nav-item-label">${esc(n.label)}</span>
+                    <span class="nav-item-url">${esc(n.url)}</span>
+                    <span>${n.is_button ? '<span class="badge badge-orange">Gomb</span>' : '<span class="badge badge-blue">Link</span>'}</span>
+                    <div class="nav-item-actions">
+                        <button class="btn btn-sm btn-primary" onclick="toggleEdit(${i})">Szerkesztés</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteNav(${n.id})">Törlés</button>
+                    </div>
+                </div>
+                <div class="edit-inline" id="edit-${i}">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Felirat</label>
+                            <input type="text" id="editLabel-${i}" value="${esc(n.label)}">
+                        </div>
+                        <div class="form-group">
+                            <label>URL</label>
+                            <input type="text" id="editUrl-${i}" value="${esc(n.url)}">
+                        </div>
+                    </div>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;font-weight:700;cursor:pointer;">
+                        <input type="checkbox" id="editIsBtn-${i}" ${n.is_button ? 'checked' : ''}> Gomb stílus
+                    </label>
+                    <div class="edit-inline-actions">
+                        <button class="btn btn-primary btn-sm" onclick="saveEdit(${i}, ${n.id})">Mentés</button>
+                        <button class="btn btn-outline btn-sm" onclick="toggleEdit(${i})">Mégse</button>
+                    </div>
+                </div>
+            `).join('');
+            initDrag();
+        }
+
+        function toggleEdit(i) {
+            const el = document.getElementById('edit-' + i);
+            el.classList.toggle('open');
+        }
+
+        async function saveEdit(i, id) {
+            const label = document.getElementById('editLabel-' + i).value.trim();
+            const url   = document.getElementById('editUrl-' + i).value.trim();
+            const isBtn = document.getElementById('editIsBtn-' + i).checked;
+            if (!label || !url) return showToast('Felirat és URL kötelező!', 'error');
+            try {
+                await api.put('/admin/nav/' + id, { label, url, is_button: isBtn ? 1 : 0, css_class: isBtn ? 'nav-btn' : '' });
+                showToast('Mentve!');
+                loadNav();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        function showAddForm() {
+            const f = document.getElementById('addNavForm');
+            const opening = f.style.display === 'none' || f.style.display === '';
+            f.style.display = opening ? 'block' : 'none';
+            document.getElementById('navLabel').value = '';
+            document.getElementById('navUrl').value = '';
+            document.getElementById('navIsBtn').checked = false;
+            if (opening) { HashRouter.navigate('#new'); document.getElementById('navLabel').focus(); }
+            else HashRouter.clear();
+        }
+
+        async function addNavItem() {
+            const label = document.getElementById('navLabel').value.trim();
+            const url   = document.getElementById('navUrl').value.trim();
+            const isBtn = document.getElementById('navIsBtn').checked;
+            if (!label || !url) return showToast('Felirat és URL kötelező!', 'error');
+            try {
+                await api.post('/admin/nav', {
+                    label, url,
+                    css_class: isBtn ? 'nav-btn' : '',
+                    is_button: isBtn ? 1 : 0,
+                    menu_order: navItems.length,
+                });
+                document.getElementById('addNavForm').style.display = 'none';
+                HashRouter.clear();
+                showToast('Menüpont hozzáadva!');
+                loadNav();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function deleteNav(id) {
+            if (!confirm('Biztosan törli ezt a menüpontot?')) return;
+            try {
+                await api.delete('/admin/nav/' + id);
+                showToast('Törölve.');
+                loadNav();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        // === Drag & drop reorder ===
+        function initDrag() {
+            document.querySelectorAll('.nav-item').forEach(row => {
+                row.addEventListener('dragstart', e => {
+                    dragSrc = row;
+                    row.classList.add('dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+                row.addEventListener('dragend', () => {
+                    row.classList.remove('dragging');
+                    document.querySelectorAll('.nav-item').forEach(r => r.classList.remove('drag-over'));
+                });
+                row.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    if (row !== dragSrc) {
+                        document.querySelectorAll('.nav-item').forEach(r => r.classList.remove('drag-over'));
+                        row.classList.add('drag-over');
+                    }
+                });
+                row.addEventListener('drop', async e => {
+                    e.preventDefault();
+                    if (!dragSrc || dragSrc === row) return;
+                    const srcIdx = parseInt(dragSrc.dataset.index);
+                    const tgtIdx = parseInt(row.dataset.index);
+                    const [moved] = navItems.splice(srcIdx, 1);
+                    navItems.splice(tgtIdx, 0, moved);
+                    renderList();
+                    try {
+                        await api.put('/admin/nav/reorder', { ids: navItems.map(n => n.id) });
+                        showToast('Sorrend mentve!');
+                    } catch (ex) { showToast(ex.message, 'error'); }
+                });
+            });
+        }
+
+        let toastTimer;
+        function showToast(msg, type = 'success') {
+            const t = document.getElementById('adminToast');
+            t.textContent = (type === 'success' ? '✓ ' : '✕ ') + msg;
+            t.className = 'show toast-' + type;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.className = ''; }, 3000);
+        }
+
+        function esc(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; }
+    </script>
+</body>
+</html>

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Beszámolók</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        .pdf-upload-zone {
+            border:2px dashed var(--c-border); border-radius:10px;
+            padding:32px 24px; text-align:center; cursor:pointer;
+            background:#fafafa; transition:border-color .2s, background .2s;
+        }
+        .pdf-upload-zone.drag-over { border-color:var(--c-primary); background:#f0f4ff; }
+        .pdf-upload-zone input { display:none; }
+        .pdf-upload-zone p { font-size:0.85rem; color:var(--c-text-l); margin:8px 0 0; }
+
+        .pdf-preview {
+            display:flex; align-items:center; gap:12px;
+            padding:12px 16px; background:#f0f4ff;
+            border:1px solid var(--c-primary); border-radius:8px; margin-top:10px;
+        }
+        .pdf-preview-icon { font-size:2rem; flex-shrink:0; }
+        .pdf-preview-name { font-weight:700; font-size:0.88rem; flex:1; }
+        .pdf-preview-size { font-size:0.75rem; color:var(--c-text-l); }
+        .pdf-preview-remove { background:none; border:none; cursor:pointer; color:var(--c-danger); font-size:1.2rem; }
+
+        .report-card {
+            display:flex; align-items:center; gap:16px;
+            padding:16px 20px; background:#f9fafb;
+            border:1px solid var(--c-border); border-radius:10px; margin-bottom:10px;
+        }
+        .report-card-icon { font-size:2rem; flex-shrink:0; }
+        .report-card-year {
+            font-size:1.4rem; font-weight:900; color:var(--c-primary);
+            min-width:56px; flex-shrink:0;
+        }
+        .report-card-info { flex:1; }
+        .report-card-title { font-weight:800; font-size:0.95rem; }
+        .report-card-desc { font-size:0.8rem; color:var(--c-text-l); margin-top:2px; }
+        .report-card-size { font-size:0.75rem; color:var(--c-text-l); }
+        .report-card-actions { display:flex; gap:8px; flex-shrink:0; }
+
+        .badge-published { background:#dcfce7; color:#166534; }
+        .badge-draft     { background:#fef9c3; color:#854d0e; }
+
+        #adminToast {
+            position:fixed; bottom:32px; right:32px; z-index:9999;
+            padding:14px 22px; border-radius:10px; font-size:0.92rem; font-weight:700;
+            box-shadow:0 6px 24px rgba(0,0,0,0.18); transform:translateY(20px); opacity:0;
+            transition:opacity .25s, transform .25s; pointer-events:none;
+        }
+        #adminToast.show { opacity:1; transform:translateY(0); }
+        #adminToast.toast-success { background:#16a34a; color:#fff; }
+        #adminToast.toast-error   { background:#dc2626; color:#fff; }
+
+        /* Szűrő sor */
+        .rf-search {
+            flex:1; min-width:180px; position:relative; display:flex; align-items:center;
+        }
+        .rf-search svg {
+            position:absolute; left:12px; color:var(--c-text-l); pointer-events:none;
+        }
+        .rf-search input {
+            width:100%; padding:10px 14px 10px 38px;
+            border:2px solid var(--c-border); border-radius:10px;
+            font-family:var(--font); font-size:0.85rem; outline:none;
+            transition:border-color .2s, box-shadow .2s; background:var(--c-surface);
+        }
+        .rf-search input:focus {
+            border-color:var(--c-primary);
+            box-shadow:0 0 0 3px rgba(48,97,199,0.1);
+        }
+        .rf-search input::placeholder { color:#b0b8c8; }
+
+        .rf-select-wrap {
+            position:relative; display:flex; align-items:center;
+        }
+        .rf-select-wrap select {
+            appearance:none; -webkit-appearance:none;
+            padding:10px 36px 10px 14px;
+            border:2px solid var(--c-border); border-radius:10px;
+            font-family:var(--font); font-size:0.85rem; font-weight:700;
+            color:var(--c-text); background:var(--c-surface); outline:none;
+            cursor:pointer; min-width:120px;
+            transition:border-color .2s, box-shadow .2s;
+        }
+        .rf-select-wrap select:focus {
+            border-color:var(--c-primary);
+            box-shadow:0 0 0 3px rgba(48,97,199,0.1);
+        }
+        .rf-chevron {
+            position:absolute; right:12px; pointer-events:none;
+            color:var(--c-text-l);
+        }
+
+        @media(max-width:768px) {
+            .report-card { flex-wrap:wrap; gap:10px; padding:14px; }
+            .report-card-icon { display:none; }
+            .report-card-year { font-size:1.1rem; min-width:auto; }
+            .report-card-info { flex:1 1 100%; order:1; }
+            .report-card-actions { width:100%; justify-content:flex-end; order:2; }
+            .pdf-upload-zone { padding:20px 16px; }
+            /* szűrő sor */
+            .report-filter-row { flex-direction:column !important; gap:8px !important; }
+            .report-filter-row input,
+            .report-filter-row select { width:100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1>Beszámolók</h1>
+                <button class="btn btn-primary" onclick="showEditor()">+ Új beszámoló</button>
+            </div>
+
+            <!-- Szerkesztő -->
+            <div class="admin-card" id="reportEditor" style="display:none;">
+                <h3 style="margin-bottom:16px;" id="editorTitle">Új beszámoló</h3>
+                <input type="hidden" id="editingId">
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Cím *</label>
+                        <input type="text" id="rTitle" placeholder="pl. 2024. évi közhasznúsági jelentés">
+                    </div>
+                    <div class="form-group">
+                        <label>Év *</label>
+                        <input type="number" id="rYear" min="2000" max="2099" placeholder="2024">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Leírás (opcionális)</label>
+                    <textarea id="rDesc" rows="2" placeholder="Rövid leírás a dokumentumról..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>PDF fájl *</label>
+                    <div class="pdf-upload-zone" id="pdfZone" onclick="document.getElementById('pdfFile').click()">
+                        <input type="file" id="pdfFile" accept="application/pdf" onchange="handlePdfSelect(event)">
+                        <div style="font-size:2.5rem;">📄</div>
+                        <strong>Kattints vagy húzd ide a PDF fájlt</strong>
+                        <p>Maximum 20 MB</p>
+                    </div>
+                    <div id="pdfPreview" style="display:none;"></div>
+                    <input type="hidden" id="rFileUrl">
+                    <input type="hidden" id="rFileSize">
+                    <div id="uploadStatus" style="font-size:0.8rem;margin-top:6px;"></div>
+                </div>
+                <div class="form-group">
+                    <label style="display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;">
+                        <input type="checkbox" id="rPublished" checked> Publikált (látható a weboldalon)
+                    </label>
+                </div>
+                <div style="display:flex;gap:12px;">
+                    <button class="btn btn-primary" onclick="saveReport()">Mentés</button>
+                    <button class="btn btn-outline" onclick="closeEditor()">Mégse</button>
+                </div>
+            </div>
+
+            <!-- Szűrő -->
+            <div class="admin-card" style="margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:none;">
+                <div class="report-filter-row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <div class="rf-search">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="reportsSearch" placeholder="Keresés cím alapján…" oninput="filterReports()">
+                    </div>
+                    <div class="rf-select-wrap">
+                        <select id="reportsYear" onchange="filterReports()">
+                            <option value="">Minden év</option>
+                        </select>
+                        <svg class="rf-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="rf-select-wrap">
+                        <select id="reportsStatus" onchange="filterReports()">
+                            <option value="">Minden státusz</option>
+                            <option value="1">Publikált</option>
+                            <option value="0">Vázlat</option>
+                        </select>
+                        <svg class="rf-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                </div>
+            </div>
+            <!-- Lista -->
+            <div class="admin-card" style="border-top-left-radius:0;border-top-right-radius:0;">
+                <div id="reportsList"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="adminToast"></div>
+
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/hash-router.js"></script>
+    <script>
+        let reports = [];
+        let uploadedFile = null;
+
+        requireLoginPage().then(async () => {
+            await loadReports();
+            HashRouter.on('new', () => showEditor());
+            HashRouter.on('edit/:id', ({ id }) => editReport(Number(id)));
+            HashRouter.onClose(() => closeEditor());
+            HashRouter.dispatch();
+        });
+
+        // Drag & drop a zónára
+        const zone = document.getElementById('pdfZone');
+        zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+        zone.addEventListener('drop', e => {
+            e.preventDefault(); zone.classList.remove('drag-over');
+            const file = e.dataTransfer.files[0];
+            if (file) processPdfFile(file);
+        });
+
+        function handlePdfSelect(e) {
+            const file = e.target.files[0];
+            if (file) processPdfFile(file);
+            e.target.value = '';
+        }
+
+        async function processPdfFile(file) {
+            if (file.type !== 'application/pdf') return showToast('Csak PDF fájl tölthető fel!', 'error');
+            if (file.size > 20 * 1024 * 1024) return showToast('Maximum 20 MB méretű fájl tölthető fel!', 'error');
+
+            const status = document.getElementById('uploadStatus');
+            status.textContent = 'Feltöltés...'; status.style.color = 'var(--c-text-l)';
+
+            try {
+                const fd = new FormData();
+                fd.append('pdf', file);
+                const res = await api.upload('/admin/upload-pdf', fd);
+                document.getElementById('rFileUrl').value = res.url;
+                document.getElementById('rFileSize').value = res.size;
+                uploadedFile = { name: file.name, size: file.size, url: res.url };
+                renderPdfPreview(file.name, file.size);
+                status.textContent = 'Feltöltve!'; status.style.color = '#16a34a';
+            } catch (ex) {
+                status.textContent = 'Hiba: ' + ex.message; status.style.color = '#dc2626';
+            }
+        }
+
+        function renderPdfPreview(name, size) {
+            const preview = document.getElementById('pdfPreview');
+            preview.style.display = 'block';
+            document.getElementById('pdfZone').style.display = 'none';
+            preview.innerHTML = `
+                <div class="pdf-preview">
+                    <span class="pdf-preview-icon">📄</span>
+                    <div class="pdf-preview-name">${esc(name)}</div>
+                    <div class="pdf-preview-size">${formatSize(size)}</div>
+                    <button class="pdf-preview-remove" onclick="removePdf()" title="Eltávolítás">✕</button>
+                </div>`;
+        }
+
+        function removePdf() {
+            uploadedFile = null;
+            document.getElementById('rFileUrl').value = '';
+            document.getElementById('rFileSize').value = '';
+            document.getElementById('pdfPreview').style.display = 'none';
+            document.getElementById('pdfZone').style.display = 'block';
+            document.getElementById('uploadStatus').textContent = '';
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+        }
+
+        async function loadReports() {
+            try {
+                reports = await api.get('/admin/reports');
+                // Év szűrő feltöltése
+                const years = [...new Set(reports.map(r => r.year))].sort((a,b) => b - a);
+                const sel = document.getElementById('reportsYear');
+                years.forEach(y => { const o = document.createElement('option'); o.value = y; o.textContent = y; sel.appendChild(o); });
+                renderReports();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        function filterReports() {
+            const q = document.getElementById('reportsSearch').value.toLowerCase();
+            const year = document.getElementById('reportsYear').value;
+            const status = document.getElementById('reportsStatus').value;
+            const filtered = reports.filter(r => {
+                if (q && !r.title.toLowerCase().includes(q)) return false;
+                if (year && String(r.year) !== year) return false;
+                if (status !== '' && String(r.is_published ? 1 : 0) !== status) return false;
+                return true;
+            });
+            renderReports(filtered);
+        }
+
+        function renderReports(list) {
+            list = list ?? reports;
+            const el = document.getElementById('reportsList');
+            if (!list.length) {
+                el.innerHTML = '<p style="text-align:center;color:var(--c-text-l);padding:32px;">Nincs találat.</p>';
+                return;
+            }
+            el.innerHTML = list.map(r => `
+                <div class="report-card">
+                    <div class="report-card-icon">📄</div>
+                    <div class="report-card-year">${r.year}</div>
+                    <div class="report-card-info">
+                        <div class="report-card-title">${esc(r.title)}</div>
+                        ${r.description ? `<div class="report-card-desc">${esc(r.description)}</div>` : ''}
+                        <div class="report-card-size">${r.file_size ? formatSize(r.file_size) : ''}</div>
+                    </div>
+                    <span class="badge ${r.is_published ? 'badge-published' : 'badge-draft'}">${r.is_published ? 'Publikált' : 'Vázlat'}</span>
+                    <div class="report-card-actions">
+                        <a href="${r.file_url}" target="_blank" class="btn btn-sm btn-outline">Megnyitás</a>
+                        <button class="btn btn-sm btn-primary" onclick="editReport(${r.id})">Szerkesztés</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteReport(${r.id})">Törlés</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function showEditor() {
+            if (HashRouter.current() !== 'new') HashRouter.navigate('#new');
+            document.getElementById('editorTitle').textContent = 'Új beszámoló';
+            document.getElementById('editingId').value = '';
+            document.getElementById('rTitle').value = '';
+            document.getElementById('rYear').value = new Date().getFullYear();
+            document.getElementById('rDesc').value = '';
+            document.getElementById('rPublished').checked = true;
+            removePdf();
+            document.getElementById('uploadStatus').textContent = '';
+            document.getElementById('reportEditor').style.display = 'block';
+            document.getElementById('reportEditor').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function editReport(id) {
+            if (HashRouter.current() !== `edit/${id}`) HashRouter.navigate(`#edit/${id}`);
+            const r = reports.find(x => x.id === id);
+            if (!r) return;
+            document.getElementById('editorTitle').textContent = 'Beszámoló szerkesztése';
+            document.getElementById('editingId').value = r.id;
+            document.getElementById('rTitle').value = r.title;
+            document.getElementById('rYear').value = r.year;
+            document.getElementById('rDesc').value = r.description || '';
+            document.getElementById('rPublished').checked = !!r.is_published;
+            document.getElementById('rFileUrl').value = r.file_url;
+            document.getElementById('rFileSize').value = r.file_size;
+            // Meglévő fájl megjelenítése
+            const fileName = r.file_url.split('/').pop();
+            renderPdfPreview(fileName, r.file_size);
+            document.getElementById('uploadStatus').textContent = '';
+            document.getElementById('reportEditor').style.display = 'block';
+            document.getElementById('reportEditor').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function closeEditor() {
+            document.getElementById('reportEditor').style.display = 'none';
+            HashRouter.clear();
+        }
+
+        async function saveReport() {
+            const editingId = document.getElementById('editingId').value;
+            const fileUrl = document.getElementById('rFileUrl').value;
+            const data = {
+                title: document.getElementById('rTitle').value.trim(),
+                year: parseInt(document.getElementById('rYear').value),
+                description: document.getElementById('rDesc').value.trim(),
+                file_url: fileUrl,
+                file_size: parseInt(document.getElementById('rFileSize').value) || 0,
+                is_published: document.getElementById('rPublished').checked ? 1 : 0,
+            };
+            if (!data.title) return showToast('Cím kötelező!', 'error');
+            if (!data.year || data.year < 2000) return showToast('Érvényes év kötelező!', 'error');
+            if (!data.file_url) return showToast('Tölts fel egy PDF fájlt!', 'error');
+
+            try {
+                if (editingId) {
+                    await api.put('/admin/reports/' + editingId, data);
+                } else {
+                    await api.post('/admin/reports', data);
+                }
+                showToast('Beszámoló mentve!');
+                closeEditor();
+                loadReports();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function deleteReport(id) {
+            if (!confirm('Biztosan törli a beszámolót? A PDF fájl is törlődik.')) return;
+            try {
+                await api.delete('/admin/reports/' + id);
+                showToast('Törölve.');
+                loadReports();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        let toastTimer;
+        function showToast(msg, type = 'success') {
+            const t = document.getElementById('adminToast');
+            t.textContent = (type === 'success' ? '✓ ' : '✕ ') + msg;
+            t.className = 'show toast-' + type;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.className = ''; }, 3000);
+        }
+
+        function esc(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; }
+    </script>
+</body>
+</html>

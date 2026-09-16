@@ -1,0 +1,12 @@
+Options -Indexes
+RewriteEngine On
+
+# ---- .html eltávolítása az URL-ből (301 redirect) ----
+RewriteCond %{THE_REQUEST} /admin/([^.]+)\.html[\s?] [NC]
+RewriteRule ^ /admin/%1 [R=301,L]
+
+# ---- /admin/valami → /admin/valami.html ----
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^([^.]+)$ $1.html [L]

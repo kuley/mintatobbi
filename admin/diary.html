@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Zoli naplója</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        .docx-upload-zone {
+            border:2px dashed var(--c-border); border-radius:10px;
+            padding:32px 24px; text-align:center; cursor:pointer;
+            background:#fafafa; transition:border-color .2s, background .2s;
+        }
+        .docx-upload-zone.drag-over { border-color:var(--c-primary); background:#f0f4ff; }
+        .docx-upload-zone input { display:none; }
+        .docx-upload-zone p { font-size:0.85rem; color:var(--c-text-l); margin:8px 0 0; }
+
+        .docx-preview {
+            display:flex; align-items:center; gap:12px;
+            padding:12px 16px; background:#f0f4ff;
+            border:1px solid var(--c-primary); border-radius:8px; margin-top:10px;
+        }
+        .docx-preview-icon { font-size:2rem; flex-shrink:0; }
+        .docx-preview-name { font-weight:700; font-size:0.88rem; flex:1; }
+        .docx-preview-size { font-size:0.75rem; color:var(--c-text-l); }
+        .docx-preview-remove { background:none; border:none; cursor:pointer; color:var(--c-danger); font-size:1.2rem; }
+
+        .diary-card {
+            display:flex; align-items:center; gap:16px;
+            padding:16px 20px; background:#f9fafb;
+            border:1px solid var(--c-border); border-radius:10px; margin-bottom:10px;
+        }
+        .diary-card-icon { font-size:2rem; flex-shrink:0; }
+        .diary-card-year { font-size:1.4rem; font-weight:900; color:#7c3aed; min-width:56px; flex-shrink:0; }
+        .diary-card-info { flex:1; }
+        .diary-card-title { font-weight:800; font-size:0.95rem; }
+        .diary-card-desc { font-size:0.8rem; color:var(--c-text-l); margin-top:2px; }
+        .diary-card-size { font-size:0.75rem; color:var(--c-text-l); }
+        .diary-card-actions { display:flex; gap:8px; flex-shrink:0; }
+
+        #adminToast {
+            position:fixed; bottom:32px; right:32px; z-index:9999;
+            padding:14px 22px; border-radius:10px; font-size:0.92rem; font-weight:700;
+            box-shadow:0 6px 24px rgba(0,0,0,0.18); transform:translateY(20px); opacity:0;
+            transition:opacity .25s, transform .25s; pointer-events:none;
+        }
+        #adminToast.show { opacity:1; transform:translateY(0); }
+        #adminToast.toast-success { background:#16a34a; color:#fff; }
+        #adminToast.toast-error   { background:#dc2626; color:#fff; }
+
+        /* Szűrő sor */
+        .rf-search {
+            flex:1; min-width:180px; position:relative; display:flex; align-items:center;
+        }
+        .rf-search svg {
+            position:absolute; left:12px; color:var(--c-text-l); pointer-events:none;
+        }
+        .rf-search input {
+            width:100%; padding:10px 14px 10px 38px;
+            border:2px solid var(--c-border); border-radius:10px;
+            font-family:var(--font); font-size:0.85rem; outline:none;
+            transition:border-color .2s, box-shadow .2s; background:var(--c-surface);
+        }
+        .rf-search input:focus {
+            border-color:var(--c-primary);
+            box-shadow:0 0 0 3px rgba(48,97,199,0.1);
+        }
+        .rf-search input::placeholder { color:#b0b8c8; }
+
+        .rf-select-wrap {
+            position:relative; display:flex; align-items:center;
+        }
+        .rf-select-wrap select {
+            appearance:none; -webkit-appearance:none;
+            padding:10px 36px 10px 14px;
+            border:2px solid var(--c-border); border-radius:10px;
+            font-family:var(--font); font-size:0.85rem; font-weight:700;
+            color:var(--c-text); background:var(--c-surface); outline:none;
+            cursor:pointer; min-width:120px;
+            transition:border-color .2s, box-shadow .2s;
+        }
+        .rf-select-wrap select:focus {
+            border-color:var(--c-primary);
+            box-shadow:0 0 0 3px rgba(48,97,199,0.1);
+        }
+        .rf-chevron {
+            position:absolute; right:12px; pointer-events:none;
+            color:var(--c-text-l);
+        }
+
+        @media(max-width:768px) {
+            .diary-card { flex-wrap:wrap; gap:10px; padding:14px; }
+            .diary-card-icon { display:none; }
+            .diary-card-year { font-size:1.1rem; min-width:auto; }
+            .diary-card-info { flex:1 1 100%; order:1; }
+            .diary-card-actions { width:100%; justify-content:flex-end; order:2; }
+            .docx-upload-zone { padding:20px 16px; }
+            .diary-filter-row { flex-direction:column !important; gap:8px !important; }
+            .diary-filter-row input,
+            .diary-filter-row select { width:100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1>Zoli naplója</h1>
+                <button class="btn btn-primary" onclick="showEditor()">+ Új bejegyzés</button>
+            </div>
+
+            <!-- Szerkesztő -->
+            <div class="admin-card" id="diaryEditor" style="display:none;">
+                <h3 style="margin-bottom:16px;" id="editorTitle">Új naplóbejegyzés</h3>
+                <input type="hidden" id="editingId">
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Cím *</label>
+                        <input type="text" id="dTitle" placeholder="pl. 2024. évi napló">
+                    </div>
+                    <div class="form-group">
+                        <label>Év *</label>
+                        <input type="number" id="dYear" min="2000" max="2099" placeholder="2024">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Leírás (opcionális)</label>
+                    <textarea id="dDesc" rows="2" placeholder="Rövid leírás..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>DOCX fájl *</label>
+                    <div class="docx-upload-zone" id="docxZone" onclick="document.getElementById('docxFile').click()">
+                        <input type="file" id="docxFile" accept=".docx,.doc,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword" onchange="handleDocxSelect(event)">
+                        <div style="font-size:2.5rem;">📝</div>
+                        <strong>Kattints vagy húzd ide a Word fájlt</strong>
+                        <p>DOC vagy DOCX formátum, maximum 20 MB</p>
+                    </div>
+                    <div id="docxPreview" style="display:none;"></div>
+                    <input type="hidden" id="dFileUrl">
+                    <input type="hidden" id="dFileSize">
+                    <div id="uploadStatus" style="font-size:0.8rem;margin-top:6px;"></div>
+                </div>
+                <div class="form-group">
+                    <label style="display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;">
+                        <input type="checkbox" id="dPublished" checked> Publikált (látható a weboldalon)
+                    </label>
+                </div>
+                <div style="display:flex;gap:12px;">
+                    <button class="btn btn-primary" onclick="saveDiary()">Mentés</button>
+                    <button class="btn btn-outline" onclick="closeEditor()">Mégse</button>
+                </div>
+            </div>
+
+            <!-- Szűrő -->
+            <div class="admin-card" style="margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:none;">
+                <div class="diary-filter-row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <div class="rf-search">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="diarySearch" placeholder="Keresés cím alapján…" oninput="filterDiary()">
+                    </div>
+                    <div class="rf-select-wrap">
+                        <select id="diaryYear" onchange="filterDiary()">
+                            <option value="">Minden év</option>
+                        </select>
+                        <svg class="rf-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <div class="rf-select-wrap">
+                        <select id="diaryStatus" onchange="filterDiary()">
+                            <option value="">Minden státusz</option>
+                            <option value="1">Publikált</option>
+                            <option value="0">Vázlat</option>
+                        </select>
+                        <svg class="rf-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                </div>
+            </div>
+            <!-- Lista -->
+            <div class="admin-card" style="border-top-left-radius:0;border-top-right-radius:0;">
+                <div id="diaryList"></div>
+            </div>
+        </main>
+    </div>
+
+    <div id="adminToast"></div>
+
+    <script src="js/hash-router.js"></script>
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        let entries = [];
+
+        requireLoginPage().then(async () => {
+            await loadDiary();
+            HashRouter.on('new', () => showEditor());
+            HashRouter.on('edit/:id', ({ id }) => editEntry(Number(id)));
+            HashRouter.onClose(() => closeEditor());
+            HashRouter.dispatch();
+        });
+
+        const zone = document.getElementById('docxZone');
+        zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+        zone.addEventListener('drop', e => {
+            e.preventDefault(); zone.classList.remove('drag-over');
+            const file = e.dataTransfer.files[0];
+            if (file) processDocxFile(file);
+        });
+
+        function handleDocxSelect(e) {
+            const file = e.target.files[0];
+            if (file) processDocxFile(file);
+            e.target.value = '';
+        }
+
+        async function processDocxFile(file) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            if (!['doc', 'docx'].includes(ext)) return showToast('Csak DOC vagy DOCX fájl tölthető fel!', 'error');
+            if (file.size > 20 * 1024 * 1024) return showToast('Maximum 20 MB méretű fájl tölthető fel!', 'error');
+
+            const status = document.getElementById('uploadStatus');
+            status.textContent = 'Feltöltés...'; status.style.color = 'var(--c-text-l)';
+
+            try {
+                const fd = new FormData();
+                fd.append('docx', file);
+                const res = await api.upload('/admin/upload-docx', fd);
+                document.getElementById('dFileUrl').value = res.url;
+                document.getElementById('dFileSize').value = res.size;
+                renderDocxPreview(file.name, file.size);
+                status.textContent = 'Feltöltve!'; status.style.color = '#16a34a';
+            } catch (ex) {
+                status.textContent = 'Hiba: ' + ex.message; status.style.color = '#dc2626';
+            }
+        }
+
+        function renderDocxPreview(name, size) {
+            document.getElementById('docxPreview').style.display = 'block';
+            document.getElementById('docxZone').style.display = 'none';
+            document.getElementById('docxPreview').innerHTML = `
+                <div class="docx-preview">
+                    <span class="docx-preview-icon">📝</span>
+                    <div class="docx-preview-name">${esc(name)}</div>
+                    <div class="docx-preview-size">${formatSize(size)}</div>
+                    <button class="docx-preview-remove" onclick="removeDocx()" title="Eltávolítás">✕</button>
+                </div>`;
+        }
+
+        function removeDocx() {
+            document.getElementById('dFileUrl').value = '';
+            document.getElementById('dFileSize').value = '';
+            document.getElementById('docxPreview').style.display = 'none';
+            document.getElementById('docxZone').style.display = 'block';
+            document.getElementById('uploadStatus').textContent = '';
+        }
+
+        function formatSize(bytes) {
+            if (!bytes) return '';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' KB';
+            return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+        }
+
+        async function loadDiary() {
+            try {
+                entries = await api.get('/admin/diary');
+                const years = [...new Set(entries.map(r => r.year))].sort((a,b) => b - a);
+                const sel = document.getElementById('diaryYear');
+                years.forEach(y => { const o = document.createElement('option'); o.value = y; o.textContent = y; sel.appendChild(o); });
+                renderList();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        function filterDiary() {
+            const q = document.getElementById('diarySearch').value.toLowerCase();
+            const year = document.getElementById('diaryYear').value;
+            const status = document.getElementById('diaryStatus').value;
+            const filtered = entries.filter(r => {
+                if (q && !r.title.toLowerCase().includes(q)) return false;
+                if (year && String(r.year) !== year) return false;
+                if (status !== '' && String(r.is_published ? 1 : 0) !== status) return false;
+                return true;
+            });
+            renderList(filtered);
+        }
+
+        function renderList(list) {
+            list = list ?? entries;
+            const el = document.getElementById('diaryList');
+            if (!list.length) {
+                el.innerHTML = '<p style="text-align:center;color:var(--c-text-l);padding:32px;">Nincs találat.</p>';
+                return;
+            }
+            el.innerHTML = list.map(r => `
+                <div class="diary-card">
+                    <div class="diary-card-icon">📝</div>
+                    <div class="diary-card-year">${r.year}</div>
+                    <div class="diary-card-info">
+                        <div class="diary-card-title">${esc(r.title)}</div>
+                        ${r.description ? `<div class="diary-card-desc">${esc(r.description)}</div>` : ''}
+                        <div class="diary-card-size">${r.file_size ? formatSize(r.file_size) : ''}</div>
+                    </div>
+                    <span class="badge ${r.is_published ? 'badge-green' : 'badge-orange'}">${r.is_published ? 'Publikált' : 'Vázlat'}</span>
+                    <div class="diary-card-actions">
+                        <a href="${r.file_url}" target="_blank" class="btn btn-sm btn-outline">Megnyitás</a>
+                        <button class="btn btn-sm btn-primary" onclick="editEntry(${r.id})">Szerkesztés</button>
+                        <button class="btn btn-sm btn-danger" onclick="deleteEntry(${r.id})">Törlés</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function showEditor() {
+            if (HashRouter.current() !== 'new') HashRouter.navigate('#new');
+            document.getElementById('editorTitle').textContent = 'Új naplóbejegyzés';
+            document.getElementById('editingId').value = '';
+            document.getElementById('dTitle').value = '';
+            document.getElementById('dYear').value = new Date().getFullYear();
+            document.getElementById('dDesc').value = '';
+            document.getElementById('dPublished').checked = true;
+            removeDocx();
+            document.getElementById('reportEditor')?.style;
+            document.getElementById('diaryEditor').style.display = 'block';
+            document.getElementById('diaryEditor').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function editEntry(id) {
+            if (HashRouter.current() !== `edit/${id}`) HashRouter.navigate(`#edit/${id}`);
+            const r = entries.find(x => x.id === id);
+            if (!r) return;
+            document.getElementById('editorTitle').textContent = 'Bejegyzés szerkesztése';
+            document.getElementById('editingId').value = r.id;
+            document.getElementById('dTitle').value = r.title;
+            document.getElementById('dYear').value = r.year;
+            document.getElementById('dDesc').value = r.description || '';
+            document.getElementById('dPublished').checked = !!r.is_published;
+            document.getElementById('dFileUrl').value = r.file_url;
+            document.getElementById('dFileSize').value = r.file_size;
+            renderDocxPreview(r.file_url.split('/').pop(), r.file_size);
+            document.getElementById('uploadStatus').textContent = '';
+            document.getElementById('diaryEditor').style.display = 'block';
+            document.getElementById('diaryEditor').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function closeEditor() {
+            document.getElementById('diaryEditor').style.display = 'none';
+            HashRouter.clear();
+        }
+
+        async function saveDiary() {
+            const editingId = document.getElementById('editingId').value;
+            const data = {
+                title: document.getElementById('dTitle').value.trim(),
+                year: parseInt(document.getElementById('dYear').value),
+                description: document.getElementById('dDesc').value.trim(),
+                file_url: document.getElementById('dFileUrl').value,
+                file_size: parseInt(document.getElementById('dFileSize').value) || 0,
+                is_published: document.getElementById('dPublished').checked ? 1 : 0,
+            };
+            if (!data.title) return showToast('Cím kötelező!', 'error');
+            if (!data.year || data.year < 2000) return showToast('Érvényes év kötelező!', 'error');
+            if (!data.file_url) return showToast('Tölts fel egy Word fájlt!', 'error');
+
+            try {
+                if (editingId) {
+                    await api.put('/admin/diary/' + editingId, data);
+                } else {
+                    await api.post('/admin/diary', data);
+                }
+                showToast('Bejegyzés mentve!');
+                closeEditor();
+                loadDiary();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        async function deleteEntry(id) {
+            if (!confirm('Biztosan törli a bejegyzést? A fájl is törlődik.')) return;
+            try {
+                await api.delete('/admin/diary/' + id);
+                showToast('Törölve.');
+                loadDiary();
+            } catch (ex) { showToast(ex.message, 'error'); }
+        }
+
+        let toastTimer;
+        function showToast(msg, type = 'success') {
+            const t = document.getElementById('adminToast');
+            t.textContent = (type === 'success' ? '✓ ' : '✕ ') + msg;
+            t.className = 'show toast-' + type;
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.className = ''; }, 3000);
+        }
+
+        function esc(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; }
+    </script>
+</body>
+</html>

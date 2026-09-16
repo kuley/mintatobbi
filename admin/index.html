@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Bejelentkezés</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+    <div class="login-wrap">
+        <div class="admin-card login-card">
+            <h1>Admin felület</h1>
+            <p>Mint a többi ember Alapítvány</p>
+            <div class="login-error" id="loginError"></div>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="username">Felhasználónév</label>
+                    <input type="text" id="username" placeholder="admin" required autofocus>
+                </div>
+                <div class="form-group">
+                    <label for="password">Jelszó</label>
+                    <input type="password" id="password" placeholder="••••••" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Bejelentkezés</button>
+            </form>
+            <form id="tfaForm" style="display:none;">
+                <p style="font-size:0.85rem;color:var(--c-text-l);margin-bottom:16px;">Add meg az authenticator alkalmazás 6 jegyű kódját.</p>
+                <div class="form-group">
+                    <label for="tfaCode">Hitelesítési kód</label>
+                    <input type="text" id="tfaCode" placeholder="000000" maxlength="6" inputmode="numeric" autocomplete="one-time-code" autofocus>
+                </div>
+                <button type="submit" class="btn btn-primary">Megerősítés</button>
+                <button type="button" class="btn btn-outline" style="margin-top:8px;width:100%;" onclick="document.getElementById('tfaForm').style.display='none';document.getElementById('loginForm').style.display='block';">Vissza</button>
+            </form>
+        </div>
+    </div>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        checkAuth().then(ok => { if (ok) window.location.href = 'dashboard.html'; });
+
+        const loginError = document.getElementById('loginError');
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            loginError.style.display = 'none';
+            try {
+                const data = await api.post('/admin/login', {
+                    username: document.getElementById('username').value,
+                    password: document.getElementById('password').value,
+                });
+                if (data.requires_2fa) {
+                    document.getElementById('loginForm').style.display = 'none';
+                    document.getElementById('tfaForm').style.display = 'block';
+                    document.getElementById('tfaCode').focus();
+                    return;
+                }
+                if (data.csrf_token) setCsrfToken(data.csrf_token);
+                window.location.href = 'dashboard.html';
+            } catch (ex) {
+                loginError.textContent = ex.message;
+                loginError.style.display = 'block';
+            }
+        });
+
+        document.getElementById('tfaForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            loginError.style.display = 'none';
+            try {
+                const data = await api.post('/admin/login/verify-2fa', {
+                    code: document.getElementById('tfaCode').value.trim(),
+                });
+                if (data.csrf_token) setCsrfToken(data.csrf_token);
+                window.location.href = 'dashboard.html';
+            } catch (ex) {
+                loginError.textContent = ex.message;
+                loginError.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

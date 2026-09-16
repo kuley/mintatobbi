@@ -1,0 +1,143 @@
+﻿<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Oldalak</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1>Oldalak</h1>
+                <button class="btn btn-primary" onclick="showAddPage()">+ Új oldal</button>
+            </div>
+
+            <!-- Új oldal űrlap -->
+            <div class="admin-card" id="addPageForm" style="display:none;">
+                <h3 style="margin-bottom:16px;">Új oldal létrehozása</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Cím</label>
+                        <input type="text" id="newPageTitle" placeholder="Pl.: Rólunk">
+                    </div>
+                    <div class="form-group">
+                        <label>Slug (URL)</label>
+                        <input type="text" id="newPageSlug" placeholder="pl: rolunk">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Meta leírás</label>
+                    <input type="text" id="newPageMeta" placeholder="Rövid leírás a keresőknek">
+                </div>
+                <div style="display:flex;gap:12px;">
+                    <button class="btn btn-primary" onclick="createPage()">Létrehozás</button>
+                    <button class="btn btn-outline" onclick="document.getElementById('addPageForm').style.display='none';HashRouter.clear()">Mégse</button>
+                </div>
+            </div>
+            <!-- Oldal lista -->
+            <div class="admin-card">
+                <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Cím</th>
+                            <th>Slug</th>
+                            <th>Szekciók</th>
+                            <th>Állapot</th>
+                            <th>Műveletek</th>
+                        </tr>
+                    </thead>
+                    <tbody id="pagesTable"></tbody>
+                </table>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/hash-router.js"></script>
+    <script>
+        requireLoginPage().then(async () => {
+            if (!isAdmin()) {
+                document.querySelector('.admin-main').innerHTML = '<div class="admin-card"><p>Nincs jogosultságod ehhez az oldalhoz.</p></div>';
+                return;
+            }
+            await loadPages();
+            HashRouter.on('new', () => showAddPage());
+            HashRouter.onClose(() => {
+                document.getElementById('addPageForm').style.display = 'none';
+            });
+            HashRouter.dispatch();
+        });
+
+        function showAddPage() {
+            if (HashRouter.current() !== 'new') HashRouter.navigate('#new');
+            document.getElementById('addPageForm').style.display = 'block';
+            document.getElementById('newPageTitle').focus();
+        }
+
+        document.getElementById('newPageTitle').addEventListener('input', (e) => {
+            const slug = e.target.value.toLowerCase()
+                .replace(/[áà]/g,'a').replace(/[éè]/g,'e').replace(/[íì]/g,'i')
+                .replace(/[óòöő]/g,'o').replace(/[úùüű]/g,'u')
+                .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+            document.getElementById('newPageSlug').value = slug;
+        });
+
+        async function loadPages() {
+            try {
+                const pages = await api.get('/admin/pages');
+                const tbody = document.getElementById('pagesTable');
+                tbody.innerHTML = pages.map(p => `
+                    <tr>
+                        <td><strong>${esc(p.title)}</strong></td>
+                        <td><code>/${p.slug}/</code></td>
+                        <td><span class="badge badge-blue">${p.section_count || 0} db</span></td>
+                        <td>${p.is_published ? '<span class="badge badge-green">Publikált</span>' : '<span class="badge badge-orange">Vázlat</span>'}</td>
+                        <td>
+                            <a href="builder.html?pageId=${p.id}" class="btn btn-sm btn-primary">Szerkesztő</a>
+                            <button class="btn btn-sm btn-danger" onclick="deletePage(${p.id},'${esc(p.title)}')">Törlés</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        async function createPage() {
+            const title = document.getElementById('newPageTitle').value.trim();
+            const slug = document.getElementById('newPageSlug').value.trim();
+            const meta = document.getElementById('newPageMeta').value.trim();
+            if (!title || !slug) return alert('Cím és slug kötelező!');
+            try {
+                await api.post('/admin/pages', { title, slug, meta_description: meta, is_published: 1 });
+                document.getElementById('addPageForm').style.display = 'none';
+                HashRouter.clear();
+                document.getElementById('newPageTitle').value = '';
+                document.getElementById('newPageSlug').value = '';
+                document.getElementById('newPageMeta').value = '';
+                loadPages();
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        async function deletePage(id, name) {
+            if (!confirm(`Biztosan törli a(z) "${name}" oldalt?`)) return;
+            try {
+                await api.delete('/admin/pages/' + id);
+                loadPages();
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+    </script>
+</body>
+</html>
+
+

@@ -1,0 +1,67 @@
+﻿<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Oldalépítő</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1 id="pageTitle">Oldalépítő</h1>
+                <a href="pages.html" class="btn btn-outline">← Vissza</a>
+            </div>
+
+            <!-- Oldal beállítások -->
+            <div class="admin-card" style="margin-bottom:24px;">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Oldal címe</label>
+                        <input type="text" id="pageName">
+                    </div>
+                    <div class="form-group">
+                        <label>Meta leírás</label>
+                        <input type="text" id="pageMeta">
+                    </div>
+                </div>
+                <div style="display:flex;gap:12px;">
+                    <button class="btn btn-primary btn-sm" onclick="savePage()">Oldal mentése</button>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;font-weight:700;cursor:pointer;">
+                        <input type="checkbox" id="pagePublished"> Publikált
+                    </label>
+                </div>
+            </div>
+
+            <!-- Builder -->
+            <div class="builder-layout">
+                <!-- Szekció lista -->
+                <div>
+                    <h3 style="margin-bottom:12px;font-size:0.95rem;">Szekciók</h3>
+                    <div id="sectionList" class="section-list"></div>
+                    <div style="margin-top:12px;">
+                        <button class="btn btn-primary btn-sm" onclick="toggleSectionPicker()" style="width:100%;margin-bottom:8px;">+ Szekció hozzáadása</button>
+                        <div id="sectionPicker" class="section-picker" style="display:none;"></div>
+                    </div>
+                </div>
+                <!-- Szekció szerkesztő -->
+                <div id="sectionEditor" class="section-editor" style="display:none;">
+                    <div id="editorContent"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/builder.js"></script>
+</body>
+</html>
+
+

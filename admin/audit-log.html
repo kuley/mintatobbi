@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin | Audit napló</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/admin.css">
+    <style>
+        .audit-action { display:inline-block; padding:2px 10px; border-radius:50px; font-size:0.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; }
+        .audit-create  { background:#dcfce7; color:#16a34a; }
+        .audit-update  { background:#dbeafe; color:#1d4ed8; }
+        .audit-delete  { background:#fee2e2; color:#dc2626; }
+        .audit-login   { background:#f3f4f6; color:#374151; }
+        .audit-login_failed { background:#fef9c3; color:#b45309; }
+        .audit-other   { background:#f3f4f6; color:#6b7280; }
+        .audit-ts { font-size:0.75rem; color:var(--c-text-l); white-space:nowrap; }
+        .audit-ip { font-size:0.72rem; color:var(--c-text-l); font-family:monospace; }
+        .audit-detail { font-size:0.82rem; color:var(--c-text); max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .audit-filter-row { display:flex; gap:10px; align-items:center; margin-bottom:16px; flex-wrap:wrap; }
+
+        /* Szűrő sor */
+        .rf-search {
+            flex:1; min-width:180px; position:relative; display:flex; align-items:center;
+        }
+        .rf-search svg {
+            position:absolute; left:12px; color:var(--c-text-l); pointer-events:none;
+        }
+        .rf-search input {
+            width:100%; padding:10px 14px 10px 38px;
+            border:2px solid var(--c-border); border-radius:10px;
+            font-family:var(--font); font-size:0.85rem; outline:none;
+            transition:border-color .2s, box-shadow .2s; background:var(--c-surface);
+        }
+        .rf-search input:focus {
+            border-color:var(--c-primary);
+            box-shadow:0 0 0 3px rgba(48,97,199,0.1);
+        }
+        .rf-search input::placeholder { color:#b0b8c8; }
+
+        .rf-select-wrap {
+            position:relative; display:flex; align-items:center;
+        }
+        .rf-select-wrap select {
+            appearance:none; -webkit-appearance:none;
+            padding:10px 36px 10px 14px;
+            border:2px solid var(--c-border); border-radius:10px;
+            font-family:var(--font); font-size:0.85rem; font-weight:700;
+            color:var(--c-text); background:var(--c-surface); outline:none;
+            cursor:pointer; min-width:160px;
+            transition:border-color .2s, box-shadow .2s;
+        }
+        .rf-select-wrap select:focus {
+            border-color:var(--c-primary);
+            box-shadow:0 0 0 3px rgba(48,97,199,0.1);
+        }
+        .rf-chevron {
+            position:absolute; right:12px; pointer-events:none;
+            color:var(--c-text-l);
+        }
+
+        @media(max-width:768px) {
+            .audit-filter-row { flex-direction:column !important; gap:8px !important; }
+            .rf-search, .rf-select-wrap { width:100%; }
+            .rf-select-wrap select { width:100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrap">
+        <aside class="admin-sidebar">
+            <div class="logo"><div class="logo-icon"><svg viewBox="0 0 20 20"><path fill="white" d="M10 2a8 8 0 100 16A8 8 0 0010 2zm1 11H9V9h2v4zm0-6H9V5h2v2z"/></svg></div><div><h2>MTE Admin</h2><p>Alapítvány kezelő</p></div></div>
+            <nav class="admin-nav" id="adminNav"></nav>
+        </aside>
+        <main class="admin-main">
+            <div class="admin-header">
+                <h1>Audit napló</h1>
+                <button class="btn btn-outline btn-sm" onclick="pruneOld()" style="font-size:0.82rem;">Régi törlése (90+ nap)</button>
+            </div>
+
+            <div class="admin-card">
+                <div class="audit-filter-row">
+                    <div class="rf-search">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                        <input type="search" id="filterInput" placeholder="Szűrés felhasználóra, műveletre…" oninput="filterRows()">
+                    </div>
+                    <div class="rf-select-wrap">
+                        <select id="filterAction" onchange="filterRows()">
+                            <option value="">Minden művelet</option>
+                            <option value="login">Belépés</option>
+                            <option value="login_failed">Sikertelen belépés</option>
+                            <option value="create">Létrehozás</option>
+                            <option value="update">Módosítás</option>
+                            <option value="delete">Törlés</option>
+                        </select>
+                        <svg class="rf-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                    <span id="auditCount" style="font-size:0.82rem;color:var(--c-text-l);margin-left:auto;"></span>
+                </div>
+                <div class="admin-table-wrap">
+                <table class="admin-table" id="auditTable">
+                    <thead>
+                        <tr>
+                            <th>Idő</th>
+                            <th>Felhasználó</th>
+                            <th>Művelet</th>
+                            <th>Típus / ID</th>
+                            <th>Részlet</th>
+                            <th>IP</th>
+                        </tr>
+                    </thead>
+                    <tbody id="auditBody"></tbody>
+                </table>
+                </div>
+                <div style="margin-top:16px;display:flex;gap:12px;align-items:center;">
+                    <button class="btn btn-outline btn-sm" id="prevBtn" onclick="changePage(-1)" disabled>‹ Előző</button>
+                    <span id="pageInfo" style="font-size:0.82rem;color:var(--c-text-l);"></span>
+                    <button class="btn btn-outline btn-sm" id="nextBtn" onclick="changePage(1)" disabled>Következő ›</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="js/sidebar.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script>
+        const PAGE_SIZE = 100;
+        let currentOffset = 0;
+        let totalRows = 0;
+        let allRows = [];
+
+        requireLoginPage().then(async () => {
+            if (!isAdmin()) {
+                document.querySelector('.admin-main').innerHTML = '<div class="admin-card"><p>Nincs jogosultságod ehhez az oldalhoz.</p></div>';
+                return;
+            }
+            await loadLog();
+        });
+
+        async function loadLog() {
+            try {
+                const data = await api.get(`/admin/audit-log?limit=${PAGE_SIZE}&offset=${currentOffset}`);
+                totalRows = data.total;
+                allRows = data.rows;
+                renderRows(allRows);
+                updatePager();
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        function renderRows(rows) {
+            const tbody = document.getElementById('auditBody');
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--c-text-l);padding:24px;">Nincs bejegyzés.</td></tr>';
+                document.getElementById('auditCount').textContent = '';
+                return;
+            }
+            tbody.innerHTML = rows.map(r => {
+                const actionClass = ['create','update','delete','login','login_failed'].includes(r.action) ? 'audit-' + r.action : 'audit-other';
+                const ts = r.created_at ? r.created_at.replace('T', ' ').slice(0, 16) : '–';
+                return `<tr>
+                    <td class="audit-ts">${esc(ts)}</td>
+                    <td><strong>${esc(r.username || '–')}</strong></td>
+                    <td><span class="audit-action ${actionClass}">${esc(r.action)}</span></td>
+                    <td style="font-size:0.82rem;">${r.entity_type ? esc(r.entity_type) + (r.entity_id ? ' #' + r.entity_id : '') : '–'}</td>
+                    <td class="audit-detail" title="${esc(r.detail || '')}">${esc(r.detail || '–')}</td>
+                    <td class="audit-ip">${esc(r.ip || '–')}</td>
+                </tr>`;
+            }).join('');
+            document.getElementById('auditCount').textContent = `${rows.length} / ${totalRows} bejegyzés`;
+        }
+
+        function filterRows() {
+            const q = document.getElementById('filterInput').value.toLowerCase();
+            const action = document.getElementById('filterAction').value;
+            const filtered = allRows.filter(r => {
+                const matchQ = !q || (r.username || '').toLowerCase().includes(q) || (r.action || '').toLowerCase().includes(q) || (r.detail || '').toLowerCase().includes(q);
+                const matchAction = !action || r.action === action;
+                return matchQ && matchAction;
+            });
+            renderRows(filtered);
+        }
+
+        function updatePager() {
+            document.getElementById('pageInfo').textContent = `${currentOffset + 1}–${Math.min(currentOffset + PAGE_SIZE, totalRows)} / ${totalRows}`;
+            document.getElementById('prevBtn').disabled = currentOffset === 0;
+            document.getElementById('nextBtn').disabled = currentOffset + PAGE_SIZE >= totalRows;
+        }
+
+        async function changePage(dir) {
+            currentOffset = Math.max(0, currentOffset + dir * PAGE_SIZE);
+            await loadLog();
+        }
+
+        async function pruneOld() {
+            if (!confirm('Törli a 90 napnál régebbi bejegyzéseket?')) return;
+            try {
+                await api.delete('/admin/audit-log');
+                currentOffset = 0;
+                await loadLog();
+                alert('Régi bejegyzések törölve.');
+            } catch (ex) { alert('Hiba: ' + ex.message); }
+        }
+
+        function esc(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; }
+    </script>
+</body>
+</html>
