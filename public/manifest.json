@@ -1,0 +1,15 @@
+{
+  "name": "Mint a többi ember Alapítvány",
+  "short_name": "MTE Alapítvány",
+  "description": "A fogyatékkal élő emberek társadalmi integrációjának elősegítéséért",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3061c7",
+  "lang": "hu",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
