@@ -544,12 +544,17 @@
         async function deleteImage(id) {
             if (!confirm('Biztosan törlöd a képet?')) return;
             try {
-                await api.delete('/admin/gallery/album-images/' + id);
+                const res = await api.delete('/admin/gallery/album-images/' + id);
                 albumImages = albumImages.filter(img => img.id !== id);
-                renderGrid();
-                updateCount();
                 const a = albums.find(x => x.id === currentAlbumId);
                 if (a) a.image_count = Math.max(0, a.image_count - 1);
+                // Ha a borítókép törlődött, a szerver új borítót állított be (vagy üresre)
+                if (res && 'cover_image_url' in res) {
+                    if (a) a.cover_image_url = res.cover_image_url;
+                    if (currentAlbum) currentAlbum.cover_image_url = res.cover_image_url;
+                }
+                renderGrid();
+                updateCount();
             } catch (ex) { alert('Hiba: ' + ex.message); }
         }
 

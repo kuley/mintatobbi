@@ -1148,9 +1148,27 @@ HTML;
     // DELETE /admin/gallery/album-images/{id} — kép törlése albumból
     if ($method === 'DELETE' && preg_match('#^/admin/gallery/album-images/(\d+)$#', $path, $m)) {
         ensureAlbumTables($db);
+        $imgStmt = $db->prepare('SELECT album_id, url FROM album_images WHERE id = ? LIMIT 1');
+        $imgStmt->execute([$m[1]]);
+        $img = $imgStmt->fetch();
         $db->prepare('DELETE FROM album_images WHERE id = ?')->execute([$m[1]]);
+        $result = ['success' => true];
+        if ($img) {
+            // Ha a törölt kép volt a borító, a következő kép (vagy NULL) lesz az új borító
+            $covStmt = $db->prepare('SELECT cover_image_url FROM gallery_albums WHERE id = ? LIMIT 1');
+            $covStmt->execute([$img['album_id']]);
+            $cover = $covStmt->fetchColumn();
+            // relatív és abszolút URL is ugyanarra a képre mutathat -> összehasonlítás előtt normalizáljuk
+            if ($cover && absoluteUrl($cover) === absoluteUrl($img['url'])) {
+                $nextStmt = $db->prepare('SELECT url FROM album_images WHERE album_id = ? ORDER BY img_order ASC, id ASC LIMIT 1');
+                $nextStmt->execute([$img['album_id']]);
+                $next = $nextStmt->fetchColumn() ?: null;
+                $db->prepare('UPDATE gallery_albums SET cover_image_url = ? WHERE id = ?')->execute([$next, $img['album_id']]);
+                $result['cover_image_url'] = $next ? absoluteUrl($next) : null;
+            }
+        }
         auditLog($db, 'delete', 'album_images', (int)$m[1]);
-        jsonResponse(['success' => true]);
+        jsonResponse($result);
     }
 
     // PUT /admin/gallery/albums/{id}/images/reorder — képek sorrendje albumban
