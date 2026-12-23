@@ -99,12 +99,12 @@
                 tbody.innerHTML = pages.map(p => `
                     <tr>
                         <td><strong>${esc(p.title)}</strong></td>
-                        <td><code>/${p.slug}/</code></td>
+                        <td><code>/${esc(p.slug)}/</code></td>
                         <td><span class="badge badge-blue">${p.section_count || 0} db</span></td>
                         <td>${p.is_published ? '<span class="badge badge-green">Publikált</span>' : '<span class="badge badge-orange">Vázlat</span>'}</td>
                         <td>
                             <a href="builder.html?pageId=${p.id}" class="btn btn-sm btn-primary">Szerkesztő</a>
-                            <button class="btn btn-sm btn-danger" onclick="deletePage(${p.id},'${esc(p.title)}')">Törlés</button>
+                            <button class="btn btn-sm btn-danger" data-id="${p.id}" data-name="${esc(p.title)}" onclick="deletePage(Number(this.dataset.id), this.dataset.name)">Törlés</button>
                         </td>
                     </tr>
                 `).join('');
@@ -135,7 +135,7 @@
             } catch (ex) { alert('Hiba: ' + ex.message); }
         }
 
-        function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+        function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     </script>
 </body>
 </html>

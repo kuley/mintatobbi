@@ -456,7 +456,7 @@
                         <img src="${img.url}" alt="${esc(img.caption)}" loading="lazy">
                     </div>
                     <div class="gallery-card-actions">
-                        <button type="button" class="btn-set-cover${isCover ? ' is-cover' : ''}" onclick="setCover(${img.id}, '${escAttr(img.url)}')" title="${isCover ? 'Borítókép' : 'Beállítás borítóképnek'}">★</button>
+                        <button type="button" class="btn-set-cover${isCover ? ' is-cover' : ''}" data-url="${esc(img.url)}" onclick="setCover(${img.id}, this.dataset.url)" title="${isCover ? 'Borítókép' : 'Beállítás borítóképnek'}">★</button>
                         <button type="button" class="btn-delete-img" onclick="deleteImage(${img.id})" title="Kép törlése" aria-label="Kép törlése">✕</button>
                     </div>
                     <div class="gallery-card-footer">
@@ -616,7 +616,7 @@
             if (e.key === 'Enter') saveAlbum();
         });
 
-        function esc(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; }
+        function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
         function escAttr(s) { return String(s || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     </script>
 </body>

@@ -126,7 +126,7 @@
                     <td>${Number(s.is_active) ? '<span class="nl-badge nl-badge-active">Aktív</span>' : '<span class="nl-badge nl-badge-inactive">Leiratkozott</span>'}</td>
                     <td style="font-size:0.85rem;color:var(--c-text-l);">${s.created_at ? s.created_at.split(' ')[0] : '–'}</td>
                     <td>
-                        <button class="btn btn-sm btn-danger" onclick="deleteSubscriber(${s.id}, '${esc(s.email)}')">Törlés</button>
+                        <button class="btn btn-sm btn-danger" data-id="${s.id}" data-email="${esc(s.email)}" onclick="deleteSubscriber(Number(this.dataset.id), this.dataset.email)">Törlés</button>
                     </td>
                 </tr>
             `).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--c-text-l);padding:32px;">Még nincsenek feliratkozók.</td></tr>';
@@ -154,7 +154,7 @@
             window.location.href = '../api/admin/newsletter/export';
         }
 
-        function esc(s) { const d = document.createElement('div'); d.textContent = String(s||''); return d.innerHTML; }
+        function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
         let _toastTimer = null;
         function showToast(msg, type = 'success') {

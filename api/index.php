@@ -19,6 +19,7 @@ require_once __DIR__ . '/helpers/mailer.php';
 require_once __DIR__ . '/helpers/ImapClient.php';
 require_once __DIR__ . '/helpers/SmtpClient.php';
 require_once __DIR__ . '/helpers/image_files.php';
+require_once __DIR__ . '/helpers/stored_files.php';
 
 // Biztonsági fejlécek minden kérésre
 applySecurityHeaders();
@@ -59,8 +60,10 @@ $method = $_SERVER['REQUEST_METHOD'];
 // Adatbázis + modellek inicializálás
 $db = getDB();
 
-// Lazy migrációk — csendes futtatás, ha az oszlop/tábla még nem létezik
-foreach ([
+// Lazy migrációk — csendes futtatás, ha az oszlop/tábla még nem létezik.
+// Egyszer fut le (jelzőfájl), nem minden kérésnél, így az adatbázis-felhasználónak sem kell folyamatosan DDL-jog.
+$_migFlag = sys_get_temp_dir() . '/mte_migrations_v1.flag';
+if (!file_exists($_migFlag)) foreach ([
     "CREATE TABLE IF NOT EXISTS newsletter_subscribers (
         id INT PRIMARY KEY AUTO_INCREMENT,
         email VARCHAR(200) NOT NULL UNIQUE,
@@ -106,7 +109,8 @@ foreach ([
 ] as $_migSql) {
     try { $db->exec($_migSql); } catch (PDOException $_e) { /* már létezik */ }
 }
-unset($_migSql, $_e);
+if (!file_exists($_migFlag)) @file_put_contents($_migFlag, date('c'));
+unset($_migSql, $_e, $_migFlag);
 
 $pageModel = new Page($db);
 $sectionModel = new Section($db);
@@ -234,6 +238,7 @@ try {
 
     // POST /programs/{id}/register — jelentkezés
     if ($method === 'POST' && preg_match('#^/programs/(\d+)/register$#', $path, $m)) {
+        checkRateLimit('register');
         $input = getJsonInput();
         if (!verifyRecaptcha($input['recaptcha_token'] ?? null)) jsonResponse(['error' => 'reCAPTCHA ellenőrzés sikertelen'], 400);
         if (empty($input['name']) || empty($input['email'])) jsonResponse(['error' => 'Név és e-mail kötelező'], 400);
@@ -283,13 +288,15 @@ try {
 HTML;
             sendMail($notifyEmail, 'Új hírlevél feliratkozó: ' . $email, $html);
         }
-        jsonResponse(['success' => true, 'message' => 'Sikeresen feliratkoztál a hírlevelünkre!'], 201);
         auditLog($db, 'newsletter_subscribe', 'newsletter_subscribers', null, $email);
+        jsonResponse(['success' => true, 'message' => 'Sikeresen feliratkoztál a hírlevelünkre!'], 201);
     }
 
     // POST /newsletter/unsubscribe — leiratkozás
     if ($method === 'POST' && $path === '/newsletter/unsubscribe') {
+        checkRateLimit('register');
         $input = getJsonInput();
+        if (!verifyRecaptcha($input['recaptcha_token'] ?? null)) jsonResponse(['error' => 'reCAPTCHA ellenőrzés sikertelen'], 400);
         $email = trim($input['email'] ?? '');
         if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) jsonResponse(['error' => 'Érvénytelen e-mail cím'], 400);
         $stmt = $db->prepare('UPDATE newsletter_subscribers SET is_active = 0, unsubscribed_at = NOW() WHERE email = ? AND is_active = 1');
@@ -331,6 +338,8 @@ HTML;
             auditLog($db, 'login_failed', 'admin_users', null, $input['username']);
             jsonResponse(['error' => 'Hibás felhasználónév vagy jelszó'], 401);
         }
+        // Session fixation ellen: új session ID a hitelesítés után
+        session_regenerate_id(true);
         // Ha 2FA engedélyezve van, ne hozzunk létre teljes sessiont
         if (!empty($user['totp_enabled']) && !empty($user['totp_secret'])) {
             $_SESSION['pending_2fa_user_id']      = $user['id'];
@@ -368,6 +377,7 @@ HTML;
     // POST /admin/login/verify-2fa — 2FA ellenőrzés (session-alapú, auth előtt)
     if ($method === 'POST' && $path === '/admin/login/verify-2fa') {
         if (empty($_SESSION['pending_2fa_user_id'])) jsonResponse(['error' => 'Nincs függő 2FA hitelesítés'], 400);
+        checkRateLimit('login');
         $input = getJsonInput();
         $code = preg_replace('/\s/', '', $input['code'] ?? '');
         $stmt = $db->prepare('SELECT totp_secret FROM admin_users WHERE id = ? LIMIT 1');
@@ -375,14 +385,21 @@ HTML;
         $row = $stmt->fetch();
         if (!$row || !totpVerify($row['totp_secret'], $code)) {
             auditLog($db, '2fa_failed', 'admin_users', $_SESSION['pending_2fa_user_id']);
+            // 5 hibás kód után a függő bejelentkezés megszűnik, újra kell kezdeni jelszóval
+            $_SESSION['pending_2fa_fails'] = ($_SESSION['pending_2fa_fails'] ?? 0) + 1;
+            if ($_SESSION['pending_2fa_fails'] >= 5) {
+                unset($_SESSION['pending_2fa_user_id'], $_SESSION['pending_2fa_username'], $_SESSION['pending_2fa_display_name'], $_SESSION['pending_2fa_role'], $_SESSION['pending_2fa_fails']);
+                jsonResponse(['error' => 'Túl sok hibás kód. Jelentkezz be újra.'], 429);
+            }
             jsonResponse(['error' => 'Érvénytelen kód'], 401);
         }
+        session_regenerate_id(true);
         $_SESSION['admin_user_id']      = $_SESSION['pending_2fa_user_id'];
         $_SESSION['admin_username']     = $_SESSION['pending_2fa_username'];
         $_SESSION['admin_display_name'] = $_SESSION['pending_2fa_display_name'];
         $_SESSION['admin_role']         = $_SESSION['pending_2fa_role'];
         $_SESSION['last_activity']      = time();
-        unset($_SESSION['pending_2fa_user_id'], $_SESSION['pending_2fa_username'], $_SESSION['pending_2fa_display_name'], $_SESSION['pending_2fa_role']);
+        unset($_SESSION['pending_2fa_user_id'], $_SESSION['pending_2fa_username'], $_SESSION['pending_2fa_display_name'], $_SESSION['pending_2fa_role'], $_SESSION['pending_2fa_fails']);
         auditLog($db, 'login', 'admin_users', $_SESSION['admin_user_id']);
         $csrfToken = generateCsrfToken();
         jsonResponse(['success' => true, 'csrf_token' => $csrfToken]);
@@ -727,10 +744,10 @@ HTML;
     // GET /admin/mailbox — emailek listázása
     if ($method === 'GET' && $path === '/admin/mailbox') {
         requireAdmin();
-        $folder = $_GET['folder'] ?? 'INBOX';
+        $folder = preg_replace('/[\x00-\x1f\x7f]+/', '', (string)($_GET['folder'] ?? 'INBOX')) ?: 'INBOX';
         $page = max(1, (int)($_GET['page'] ?? 1));
         $perPage = min(50, max(10, (int)($_GET['perPage'] ?? 20)));
-        $search = trim($_GET['search'] ?? '');
+        $search = trim(preg_replace('/[\x00-\x1f\x7f]+/', ' ', (string)($_GET['search'] ?? '')));
         $unseen = isset($_GET['unseen']) && $_GET['unseen'] === '1';
 
         if (!env('IMAP_HOST')) jsonResponse(['error' => 'IMAP nincs konfigurálva'], 500);
@@ -1256,7 +1273,7 @@ HTML;
     // GET /admin/registrations/export — CSV letöltés
     if ($method === 'GET' && $path === '/admin/registrations/export') {
         requireAdmin();
-        $programId = $_GET['program_id'] ?? null;
+        $programId = isset($_GET['program_id']) ? (int)$_GET['program_id'] : null;
         $regs = $programModel->getRegistrations($programId ?: null);
         $filename = $programId ? 'jelentkezesek_program_' . $programId . '.csv' : 'jelentkezesek_osszes.csv';
         header('Content-Type: text/csv; charset=UTF-8');
@@ -1291,6 +1308,9 @@ HTML;
         if (empty($input['title']) || empty($input['year']) || empty($input['file_url'])) {
             jsonResponse(['error' => 'Cím, év és fájl kötelező'], 400);
         }
+        $fileName = storedDocName($input['file_url'], 'reports', ['pdf']);
+        if (!$fileName) jsonResponse(['error' => 'Érvénytelen fájl (csak a feltöltött PDF használható)'], 400);
+        $input['file_url'] = '/reports/' . $fileName;
         $id = $reportModel->create($input);
         auditLog($db, 'create', 'reports', $id, $input['title']);
         jsonResponse(['success' => true, 'id' => $id], 201);
@@ -1298,6 +1318,11 @@ HTML;
 
     if ($method === 'PUT' && preg_match('#^/admin/reports/(\d+)$#', $path, $m)) {
         $input = getJsonInput();
+        if (array_key_exists('file_url', $input)) {
+            $fileName = storedDocName($input['file_url'], 'reports', ['pdf']);
+            if (!$fileName) jsonResponse(['error' => 'Érvénytelen fájl (csak a feltöltött PDF használható)'], 400);
+            $input['file_url'] = '/reports/' . $fileName;
+        }
         $reportModel->update($m[1], $input);
         auditLog($db, 'update', 'reports', (int)$m[1], $input['title'] ?? null);
         jsonResponse(['success' => true]);
@@ -1305,11 +1330,9 @@ HTML;
 
     if ($method === 'DELETE' && preg_match('#^/admin/reports/(\d+)$#', $path, $m)) {
         $r = $reportModel->getById($m[1]);
-        if ($r) {
-            $filePath = __DIR__ . '/../public' . $r['file_url'];
-            if (file_exists($filePath)) @unlink($filePath);
-        }
         $reportModel->delete($m[1]);
+        // A PDF a lemezről is törlődik, ha más beszámoló már nem hivatkozik rá
+        if ($r) deleteStoredDoc($db, $r['file_url'], 'reports', ['pdf'], 'reports');
         auditLog($db, 'delete', 'reports', (int)$m[1]);
         jsonResponse(['success' => true]);
     }
@@ -1329,8 +1352,8 @@ HTML;
         if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
         if (!move_uploaded_file($file['tmp_name'], $uploadDir . $filename)) jsonResponse(['error' => 'Mentési hiba'], 500);
         chmod($uploadDir . $filename, 0644);
-        jsonResponse(['success' => true, 'url' => absoluteUrl('/reports/' . $filename), 'size' => $file['size']], 201);
         auditLog($db, 'upload', 'reports', null, $filename);
+        jsonResponse(['success' => true, 'url' => absoluteUrl('/reports/' . $filename), 'size' => $file['size']], 201);
     }
 
     // --- ADMIN: NAPLÓ ---
@@ -1343,6 +1366,9 @@ HTML;
         if (empty($input['title']) || empty($input['year']) || empty($input['file_url'])) {
             jsonResponse(['error' => 'Cím, év és fájl kötelező'], 400);
         }
+        $fileName = storedDocName($input['file_url'], 'diary', ['docx', 'doc']);
+        if (!$fileName) jsonResponse(['error' => 'Érvénytelen fájl (csak a feltöltött DOC/DOCX használható)'], 400);
+        $input['file_url'] = '/diary/' . $fileName;
         $id = $diaryModel->create($input);
         auditLog($db, 'create', 'diary_entries', $id, $input['title']);
         jsonResponse(['success' => true, 'id' => $id], 201);
@@ -1350,6 +1376,11 @@ HTML;
 
     if ($method === 'PUT' && preg_match('#^/admin/diary/(\d+)$#', $path, $m)) {
         $input = getJsonInput();
+        if (array_key_exists('file_url', $input)) {
+            $fileName = storedDocName($input['file_url'], 'diary', ['docx', 'doc']);
+            if (!$fileName) jsonResponse(['error' => 'Érvénytelen fájl (csak a feltöltött DOC/DOCX használható)'], 400);
+            $input['file_url'] = '/diary/' . $fileName;
+        }
         $diaryModel->update($m[1], $input);
         auditLog($db, 'update', 'diary_entries', (int)$m[1], $input['title'] ?? null);
         jsonResponse(['success' => true]);
@@ -1357,11 +1388,8 @@ HTML;
 
     if ($method === 'DELETE' && preg_match('#^/admin/diary/(\d+)$#', $path, $m)) {
         $r = $diaryModel->getById($m[1]);
-        if ($r) {
-            $filePath = __DIR__ . '/../public' . $r['file_url'];
-            if (file_exists($filePath)) @unlink($filePath);
-        }
         $diaryModel->delete($m[1]);
+        if ($r) deleteStoredDoc($db, $r['file_url'], 'diary', ['docx', 'doc'], 'diary_entries');
         auditLog($db, 'delete', 'diary_entries', (int)$m[1]);
         jsonResponse(['success' => true]);
     }
@@ -1372,13 +1400,10 @@ HTML;
         if ($id <= 0) jsonResponse(['error' => 'Hiányzó ID'], 400);
         $entry = $diaryModel->getById($id);
         if (!$entry || !$entry['is_published']) jsonResponse(['error' => 'Nem található'], 404);
-        $filePath = __DIR__ . '/../public' . $entry['file_url'];
-        $filePath = preg_replace('#^https?://[^/]+#', '', $filePath);
-        if ($entry['file_url'] && str_starts_with($entry['file_url'], 'http')) {
-            $relPath = parse_url($entry['file_url'], PHP_URL_PATH);
-            $filePath = __DIR__ . '/..' . $relPath;
-        }
-        if (!file_exists($filePath)) jsonResponse(['error' => 'Fájl nem található'], 404);
+        // Csak a public/diary/ mappán belüli, érvényes nevű fájl szolgálható ki (path traversal ellen)
+        $docName  = storedDocName($entry['file_url'], 'diary', ['docx', 'doc']);
+        $filePath = $docName ? storedDocPath($docName, 'diary') : null;
+        if (!$filePath) jsonResponse(['error' => 'Fájl nem található'], 404);
         $mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
         if (str_ends_with(strtolower($filePath), '.doc')) $mime = 'application/msword';
         header('Content-Type: ' . $mime);
@@ -1411,8 +1436,8 @@ HTML;
         if (!is_dir($uploadDir)) mkdir($uploadDir, 0755, true);
         if (!move_uploaded_file($file['tmp_name'], $uploadDir . $filename)) jsonResponse(['error' => 'Mentési hiba'], 500);
         chmod($uploadDir . $filename, 0644);
-        jsonResponse(['success' => true, 'url' => absoluteUrl('/diary/' . $filename), 'size' => $file['size']], 201);
         auditLog($db, 'upload', 'diary_entries', null, $filename);
+        jsonResponse(['success' => true, 'url' => absoluteUrl('/diary/' . $filename), 'size' => $file['size']], 201);
     }
 
     // --- ADMIN: 2FA ---
@@ -1526,6 +1551,7 @@ HTML;
         requireAdmin();
         $input = getJsonInput();
         if (empty($input['username']) || empty($input['password'])) jsonResponse(['error' => 'Felhasználónév és jelszó kötelező'], 400);
+        if (strlen($input['password']) < 8) jsonResponse(['error' => 'A jelszónak legalább 8 karakter hosszúnak kell lennie'], 400);
         $exists = $db->prepare('SELECT id FROM admin_users WHERE username = ?');
         $exists->execute([$input['username']]);
         if ($exists->fetch()) jsonResponse(['error' => 'Ez a felhasználónév már foglalt'], 409);
@@ -1548,7 +1574,10 @@ HTML;
         $fields = []; $values = [];
         if (!empty($input['display_name'])) { $fields[] = 'display_name = ?'; $values[] = $input['display_name']; }
         if (!empty($input['role']) && in_array($input['role'], ['admin', 'editor'])) { $fields[] = 'role = ?'; $values[] = $input['role']; }
-        if (!empty($input['password'])) { $fields[] = 'password_hash = ?'; $values[] = password_hash($input['password'], PASSWORD_DEFAULT); }
+        if (!empty($input['password'])) {
+            if (strlen($input['password']) < 8) jsonResponse(['error' => 'A jelszónak legalább 8 karakter hosszúnak kell lennie'], 400);
+            $fields[] = 'password_hash = ?'; $values[] = password_hash($input['password'], PASSWORD_DEFAULT);
+        }
         if (empty($fields)) jsonResponse(['error' => 'Nincs módosítandó adat'], 400);
         $values[] = $m[1];
         $db->prepare('UPDATE admin_users SET ' . implode(', ', $fields) . ' WHERE id = ?')->execute($values);
@@ -1728,8 +1757,8 @@ HTML;
             imagedestroy($img);
         }
         chmod($uploadDir . $filename, 0644);
-        jsonResponse(['success' => true, 'url' => absoluteUrl('/images/' . $filename)], 201);
         auditLog($db, 'upload', 'images', null, $filename);
+        jsonResponse(['success' => true, 'url' => absoluteUrl('/images/' . $filename)], 201);
     }
 
     // --- ADOMÁNY / SIMPLEPAY ---
@@ -1756,7 +1785,7 @@ HTML;
             env('SIMPLEPAY_SANDBOX', '1') === '1'
         );
 
-        $orderRef = 'MTE-' . date('YmdHis') . '-' . rand(1000, 9999);
+        $orderRef = 'MTE-' . date('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(5)));
 
         try {
             $resp = $sp->startPayment([
@@ -1802,7 +1831,7 @@ HTML;
                    $name,
                    $email,
                    $type,
-                   $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? null,
+                   getClientIp(),
                ]);
         } catch (Exception $e) {
             error_log('[Donations DB] ' . $e->getMessage());
@@ -1833,7 +1862,10 @@ HTML;
             default   => 'unknown',
         };
 
-        if (!empty($data['o'])) {
+        // Aláírás nélküli (hamisított) visszatérési adat nem írhatja át az adomány státuszát
+        $validSig = !empty($data['_valid_signature']);
+        if (!$validSig) $status = 'unknown';
+        if ($validSig && !empty($data['o'])) {
             try {
                 $db->prepare('UPDATE donations SET status = ?, simplepay_id = ? WHERE order_ref = ?')
                    ->execute([$status, $data['t'] ?? null, $data['o']]);
@@ -1842,9 +1874,9 @@ HTML;
 
         jsonResponse([
             'status'    => $status,
-            'valid'     => $data['_valid_signature'] ?? false,
-            'orderRef'  => $data['o'] ?? null,
-            'amount'    => $data['m'] ?? null,
+            'valid'     => $validSig,
+            'orderRef'  => $validSig ? ($data['o'] ?? null) : null,
+            'amount'    => $validSig ? ($data['m'] ?? null) : null,
         ]);
     }
 
@@ -1916,7 +1948,7 @@ HTML;
     // Nem található végpont
     jsonResponse(['error' => 'Végpont nem található: ' . $path], 404);
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     error_log('[API Error] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
     $msg = APP_ENV === 'development' ? $e->getMessage() : 'Szerver hiba';
     jsonResponse(['error' => $msg], 500);

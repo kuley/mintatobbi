@@ -128,8 +128,8 @@
                         <td>${esc(u.display_name || '–')}</td>
                         <td><span class="role-badge role-${u.role}">${u.role === 'admin' ? 'Adminisztrátor' : 'Szerkesztő'}</span></td>
                         <td>
-                            <button class="btn btn-sm btn-primary" onclick="editUser(${u.id}, '${esc(u.username)}', '${esc(u.display_name || '')}', '${u.role}')">Szerkesztés</button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteUser(${u.id}, '${esc(u.username)}')">Törlés</button>
+                            <button class="btn btn-sm btn-primary" data-id="${u.id}" data-username="${esc(u.username)}" data-name="${esc(u.display_name || '')}" data-role="${esc(u.role)}" onclick="editUser(Number(this.dataset.id), this.dataset.username, this.dataset.name, this.dataset.role)">Szerkesztés</button>
+                            <button class="btn btn-sm btn-danger" data-id="${u.id}" data-username="${esc(u.username)}" onclick="deleteUser(Number(this.dataset.id), this.dataset.username)">Törlés</button>
                         </td>
                     </tr>
                 `).join('');
@@ -225,7 +225,7 @@
             toastTimer = setTimeout(() => { t.className = ''; }, 3000);
         }
 
-        function esc(s) { const d = document.createElement('div'); d.textContent = String(s || ''); return d.innerHTML; }
+        function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     </script>
 </body>
 </html>

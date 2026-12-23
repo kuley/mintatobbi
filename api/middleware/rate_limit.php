@@ -9,20 +9,51 @@ $RATE_LIMITS = [
     'login'   => ['requests' => 5,   'window' => 300],  // 5 kísérlet / 5 perc
     'upload'  => ['requests' => 20,  'window' => 60],   // 20 feltöltés / perc
     'contact' => ['requests' => 3,   'window' => 3600], // 3 üzenet / óra
+    'register' => ['requests' => 10, 'window' => 3600], // 10 jelentkezés / leiratkozás / óra
     'default' => ['requests' => 120, 'window' => 60],   // 120 kérés / perc
 ];
 
+// Igaz, ha az IP benne van a megadott IP/CIDR listában (IPv4 és IPv6).
+function ipInList(string $ip, array $list): bool {
+    $addr = @inet_pton($ip);
+    if ($addr === false) return false;
+    foreach ($list as $entry) {
+        $entry = trim($entry);
+        if ($entry === '') continue;
+        [$net, $bits] = array_pad(explode('/', $entry, 2), 2, null);
+        $netBin = @inet_pton($net);
+        if ($netBin === false || strlen($netBin) !== strlen($addr)) continue;
+        $bits = $bits === null ? strlen($addr) * 8 : max(0, min((int)$bits, strlen($addr) * 8));
+        $bytes = intdiv($bits, 8);
+        if ($bytes && substr($addr, 0, $bytes) !== substr($netBin, 0, $bytes)) continue;
+        $rem = $bits % 8;
+        if ($rem) {
+            $mask = (0xFF << (8 - $rem)) & 0xFF;
+            if ((ord($addr[$bytes]) & $mask) !== (ord($netBin[$bytes]) & $mask)) continue;
+        }
+        return true;
+    }
+    return false;
+}
+
+// A kliens IP-je. A proxy-fejlécek (X-Forwarded-For stb.) hamisíthatók, ezért csak akkor vesszük
+// figyelembe, ha a kérés közvetlenül egy megbízható proxytól jön (.env: TRUSTED_PROXIES=ip/cidr,...).
 function getClientIp() {
-    $headers = ['HTTP_CF_CONNECTING_IP', 'HTTP_X_REAL_IP', 'HTTP_X_FORWARDED_FOR', 'REMOTE_ADDR'];
-    foreach ($headers as $h) {
-        if (!empty($_SERVER[$h])) {
-            $ip = trim(explode(',', $_SERVER[$h])[0]);
-            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                return $ip;
+    $remote = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    $trusted = array_filter(array_map('trim', explode(',', env('TRUSTED_PROXIES', ''))));
+    if ($trusted && ipInList($remote, $trusted)) {
+        if (!empty($_SERVER['HTTP_CF_CONNECTING_IP']) && filter_var(trim($_SERVER['HTTP_CF_CONNECTING_IP']), FILTER_VALIDATE_IP)) {
+            return trim($_SERVER['HTTP_CF_CONNECTING_IP']);
+        }
+        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            // Jobbról balra haladva az első nem megbízható cím a valódi kliens
+            $chain = array_reverse(array_map('trim', explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])));
+            foreach ($chain as $ip) {
+                if (filter_var($ip, FILTER_VALIDATE_IP) && !ipInList($ip, $trusted)) return $ip;
             }
         }
     }
-    return $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    return $remote;
 }
 
 function isIpBlocked($ip) {

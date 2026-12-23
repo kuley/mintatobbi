@@ -595,7 +595,7 @@
                         <td>
                             <button class="btn btn-sm btn-primary" onclick="editNews(${n.id})">Szerkesztés</button>
                             <button class="btn btn-sm btn-outline" onclick="cloneNews(${n.id})" title="Másolat készítése">Klón</button>
-                            ${n.is_published ? `<button class="btn btn-sm" style="background:#1877f2;color:#fff;" onclick="shareOnFacebook('${esc(n.slug)}')">FB</button>` : ''}
+                            ${n.is_published ? `<button class="btn btn-sm" style="background:#1877f2;color:#fff;" data-slug="${esc(n.slug)}" onclick="shareOnFacebook(this.dataset.slug)">FB</button>` : ''}
                             <button class="btn btn-sm btn-danger" onclick="deleteNews(${n.id})">Törlés</button>
                         </td>
                     </tr>
@@ -772,7 +772,7 @@
             } catch (ex) { showToast(ex.message, 'error'); }
         }
 
-        function esc(s) { const d = document.createElement('div'); d.textContent = String(s||''); return d.innerHTML; }
+        function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     </script>
 </body>
 </html>

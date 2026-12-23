@@ -258,6 +258,8 @@ class ImapClient
 
     private function escape(string $str): string
     {
+        // CR/LF/vezérlőkarakter nem kerülhet az IMAP parancssorba (parancsinjektálás ellen)
+        $str = preg_replace('/[\x00-\x1f\x7f]+/', ' ', $str);
         if ($str === '') return '""';
         // Ha tartalmaz speciális karaktereket, idézőjelezzük
         if (preg_match('/[^\x20-\x7e]/', $str) || str_contains($str, '"') || str_contains($str, '\\')) {

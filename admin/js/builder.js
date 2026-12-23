@@ -631,4 +631,4 @@ function removeSectionImage(fieldKey) {
     if (status) { status.textContent = 'Kép eltávolítva. Mentsd el a szekciót.'; status.style.color = '#6b7280'; }
 }
 
-function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }

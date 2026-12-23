@@ -4,8 +4,7 @@
 function applySecurityHeaders() {
     // Clickjacking védelem
     header('X-Frame-Options: SAMEORIGIN');
-    // XSS védelem (legacy böngészőknek)
-    header('X-XSS-Protection: 1; mode=block');
+    // X-XSS-Protection szándékosan nincs: elavult, a modern böngészők figyelmen kívül hagyják (a CSP véd)
     // MIME sniffing tiltása
     header('X-Content-Type-Options: nosniff');
     // Referrer policy

@@ -150,6 +150,12 @@ class SmtpClient
 
     private function buildMessage(string $from, string $to, string $subject, string $htmlBody, string $inReplyTo = '', string $fromName = ''): string
     {
+        // Fejlécinjektálás ellen: sortörés és vezérlőkarakter nem kerülhet a fejlécekbe
+        $strip = fn(string $v): string => trim(preg_replace('/[\x00-\x1f\x7f]+/', ' ', $v));
+        $from = $strip($from);
+        $to = $strip($to);
+        $inReplyTo = $strip($inReplyTo);
+        $fromName = $strip($fromName);
         $lines = [];
 
         $fromHeader = $fromName

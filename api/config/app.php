@@ -34,7 +34,8 @@ function absoluteUrl(?string $url): ?string {
     return PUBLIC_URL . '/' . ltrim($url, '/');
 }
 
-define('APP_SECRET', env('APP_SECRET', 'mte-default-secret-change-in-production'));
+// Nincs beépített alapértelmezett titok: ha használva lesz, az .env-ben kötelező megadni
+define('APP_SECRET', env('APP_SECRET', ''));
 
 // TOTP (RFC 6238) — Google Authenticator kompatibilis 2FA
 function totpGenerateSecret(int $length = 16): string {
@@ -147,7 +148,8 @@ if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.cookie_samesite', 'Strict');
     ini_set('session.use_strict_mode', 1);
     ini_set('session.use_only_cookies', 1);
-    ini_set('session.cookie_secure', (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 1 : 0);
+    // Productionben mindig secure (proxy mögött a HTTPS-jelzés hiányozhat)
+    ini_set('session.cookie_secure', ((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') || APP_ENV === 'production') ? 1 : 0);
     ini_set('session.gc_maxlifetime', SESSION_LIFETIME);
     session_start();
 }
