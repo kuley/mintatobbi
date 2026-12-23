@@ -46,7 +46,10 @@
             display: flex; gap: 6px;
             border-top: 1px solid var(--c-border);
         }
-        .album-card-footer button { flex: 1; font-size: 0.78rem; }
+        .album-card-footer button { flex: 1; font-size: 0.78rem; justify-content: center; text-align: center; }
+        /* Azonos keret (magasság) a Szerkesztés / Törlés gomboknak, felirat középen */
+        .album-card-footer .btn-danger, .album-view-actions .btn-danger { border: 2px solid var(--c-danger); }
+        .album-view-actions .btn { justify-content: center; }
         .album-add-card {
             border: 2px dashed var(--c-border);
             border-radius: 12px;
@@ -118,13 +121,16 @@
             padding: 4px 8px; font-size: 0.78rem; font-family: inherit; color: var(--c-text);
         }
         .gallery-card-footer input:focus { outline: none; border-color: var(--c-primary); }
-        .gallery-card-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
+        /* Borító (bal) és törlés (jobb) külön sarokban, hogy ne lehessen véletlenül törölni */
+        .gallery-card-actions { position: absolute; top: 6px; left: 6px; right: 6px; display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; pointer-events: none; }
+        .gallery-card-actions button { pointer-events: auto; }
         .gallery-card-actions button {
             width: 28px; height: 28px; border: none; border-radius: 6px; cursor: pointer;
             display: flex; align-items: center; justify-content: center; font-size: 0.9rem; line-height: 1;
         }
-        .btn-delete-img { background: rgba(239,68,68,0.85); color: #fff; }
-        .btn-delete-img:hover { background: #ef4444; }
+        .btn-delete-img { background: rgba(239,68,68,0.9); color: #fff; margin-left: auto; box-shadow: 0 1px 4px rgba(0,0,0,0.35); }
+        .btn-delete-img:hover, .btn-delete-img:focus-visible { background: #dc2626; }
+        .gallery-card-actions button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
         .btn-set-cover { background: rgba(48,97,199,0.85); color: #fff; font-size: 0.65rem !important; width: auto !important; padding: 0 6px !important; }
         .btn-set-cover:hover { background: var(--c-primary); }
         .btn-set-cover.is-cover { background: #16a34a; }
@@ -164,6 +170,12 @@
         .modal-box textarea { resize: vertical; min-height: 70px; }
         .modal-box .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
         .modal-check { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 0.88rem; }
+
+        /* Érintőképernyő: nagyobb koppintási felület */
+        @media (pointer: coarse) {
+            .gallery-card-actions button { min-width: 40px; height: 40px !important; font-size: 1.05rem; }
+            .btn-set-cover { min-width: 40px; }
+        }
 
         @media(max-width:768px) {
             .albums-grid { grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap:12px; }
@@ -444,8 +456,8 @@
                         <img src="${img.url}" alt="${esc(img.caption)}" loading="lazy">
                     </div>
                     <div class="gallery-card-actions">
-                        <button class="btn-set-cover${isCover ? ' is-cover' : ''}" onclick="setCover(${img.id}, '${escAttr(img.url)}')" title="${isCover ? 'Borítókép' : 'Beállítás borítóképnek'}">★</button>
-                        <button class="btn-delete-img" onclick="deleteImage(${img.id})" title="Törlés">✕</button>
+                        <button type="button" class="btn-set-cover${isCover ? ' is-cover' : ''}" onclick="setCover(${img.id}, '${escAttr(img.url)}')" title="${isCover ? 'Borítókép' : 'Beállítás borítóképnek'}">★</button>
+                        <button type="button" class="btn-delete-img" onclick="deleteImage(${img.id})" title="Kép törlése" aria-label="Kép törlése">✕</button>
                     </div>
                     <div class="gallery-card-footer">
                         <input type="text" placeholder="Felirat (opcionális)" value="${esc(img.caption)}"
