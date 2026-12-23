@@ -11,7 +11,7 @@ function sanitizeRichHtml(?string $html): string {
         'p'=>[], 'br'=>[], 'hr'=>[], 'div'=>[], 'span'=>[], 'strong'=>[], 'b'=>[], 'em'=>[], 'i'=>[],
         'u'=>[], 's'=>[], 'strike'=>[], 'sub'=>[], 'sup'=>[], 'blockquote'=>[], 'pre'=>[], 'code'=>[],
         'h1'=>[], 'h2'=>[], 'h3'=>[], 'h4'=>[], 'h5'=>[], 'h6'=>[],
-        'ul'=>[], 'ol'=>['start'], 'li'=>[],
+        'ul'=>[], 'ol'=>['start'], 'li'=>['data-list'],
         'a'=>['href','title','target','rel'],
         'img'=>['src','alt','title','width','height'],
         'table'=>[], 'thead'=>[], 'tbody'=>[], 'tfoot'=>[], 'tr'=>[],
@@ -76,6 +76,7 @@ function sanitizeRichHtml(?string $html): string {
                     if ($name === 'href')     $keep = $safeUrl($val, false);
                     elseif ($name === 'src')  $keep = $safeUrl($val, true);
                     elseif ($name === 'target') $keep = in_array($val, ['_blank', '_self'], true);
+                    elseif ($name === 'data-list') $keep = in_array($val, ['bullet', 'ordered', 'checked', 'unchecked'], true);
                     else                      $keep = true;
                 }
                 if (!$keep) $node->removeAttribute($attr->name);
