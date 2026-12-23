@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import mammoth from 'mammoth';
+import { sanitizeHtml } from '../lib/sanitizeHtml';
 import PageHeroClient from '../../components/sections/PageHeroClient';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost/mintatobbilay/api';
@@ -110,7 +111,7 @@ export default function NaploClient({ entries: initialEntries = [] }) {
               {loading ? (
                 <div className="naplo-reader-loading">Betöltés…</div>
               ) : (
-                <div className="naplo-reader-content" dangerouslySetInnerHTML={{ __html: readerHtml }} />
+                <div className="naplo-reader-content" dangerouslySetInnerHTML={{ __html: sanitizeHtml(readerHtml) }} />
               )}
             </div>
           </div>

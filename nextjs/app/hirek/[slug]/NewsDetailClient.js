@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import { sanitizeHtml } from '../../lib/sanitizeHtml';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '/api';
 
@@ -106,7 +107,7 @@ export default function NewsDetailClient() {
       <div className="container">
         <div className="news-detail-body">
           {news.body ? (
-            <div dangerouslySetInnerHTML={{ __html: news.body }} />
+            <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(news.body) }} />
           ) : (
             <p>{news.excerpt}</p>
           )}

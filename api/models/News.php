@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../helpers/html_sanitizer.php';
 // Hírek modell
 
 class News {
@@ -55,7 +56,7 @@ class News {
             $data['title'],
             $data['slug'],
             $data['excerpt'] ?? '',
-            $data['body'] ?? '',
+            sanitizeRichHtml($data['body'] ?? ''),
             $data['date_published'] ?? date('Y-m-d'),
             $data['category'] ?? 'Alapítvány',
             $data['color_variant'] ?? 'green',
@@ -73,7 +74,7 @@ class News {
         foreach ($allowed as $field) {
             if (array_key_exists($field, $data)) {
                 $fields[] = "$field = ?";
-                $values[] = $data[$field];
+                $values[] = ($field === 'body') ? sanitizeRichHtml($data[$field]) : $data[$field];
             }
         }
         if (empty($fields)) return false;
