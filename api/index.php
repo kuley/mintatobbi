@@ -18,6 +18,7 @@ require_once __DIR__ . '/models/Diary.php';
 require_once __DIR__ . '/helpers/mailer.php';
 require_once __DIR__ . '/helpers/ImapClient.php';
 require_once __DIR__ . '/helpers/SmtpClient.php';
+require_once __DIR__ . '/helpers/image_files.php';
 
 // Biztonsági fejlécek minden kérésre
 applySecurityHeaders();
@@ -1093,9 +1094,21 @@ HTML;
     // DELETE /admin/gallery/albums/{id} — album törlése (képekkel együtt, CASCADE)
     if ($method === 'DELETE' && preg_match('#^/admin/gallery/albums/(\d+)$#', $path, $m)) {
         ensureAlbumTables($db);
+        // Az album képeinek URL-jei (borítóval együtt) a törlés előtt, hogy a fájlokat utána eltávolíthassuk
+        $urlStmt = $db->prepare('SELECT url FROM album_images WHERE album_id = ?');
+        $urlStmt->execute([$m[1]]);
+        $fileUrls = $urlStmt->fetchAll(PDO::FETCH_COLUMN);
+        $coverStmt = $db->prepare('SELECT cover_image_url FROM gallery_albums WHERE id = ? LIMIT 1');
+        $coverStmt->execute([$m[1]]);
+        if ($coverUrl = $coverStmt->fetchColumn()) $fileUrls[] = $coverUrl;
+        $db->prepare('DELETE FROM album_images WHERE album_id = ?')->execute([$m[1]]);
         $db->prepare('DELETE FROM gallery_albums WHERE id = ?')->execute([$m[1]]);
-        auditLog($db, 'delete', 'gallery_albums', (int)$m[1]);
-        jsonResponse(['success' => true]);
+        $filesDeleted = 0;
+        foreach (array_unique($fileUrls) as $fu) {
+            if (deleteImageFileIfUnused($db, $fu)) $filesDeleted++;
+        }
+        auditLog($db, 'delete', 'gallery_albums', (int)$m[1], "törölt fájlok: $filesDeleted");
+        jsonResponse(['success' => true, 'files_deleted' => $filesDeleted]);
     }
 
     // PUT /admin/gallery/albums/reorder — albumok sorrendje
@@ -1167,6 +1180,8 @@ HTML;
                 $result['cover_image_url'] = $next ? absoluteUrl($next) : null;
             }
         }
+        // Képfájl törlése a lemezről, ha máshol nem használják
+        $result['file_deleted'] = $img ? deleteImageFileIfUnused($db, $img['url']) : false;
         auditLog($db, 'delete', 'album_images', (int)$m[1]);
         jsonResponse($result);
     }
